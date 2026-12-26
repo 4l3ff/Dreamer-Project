@@ -6,43 +6,62 @@ import BottomNav from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+const PROGRESS_PERIODS = [
+  { id: 'week', label: 'Semana', days: 7 },
+  { id: 'month', label: 'Mês', days: 30 },
+  { id: '3months', label: '3 meses', days: 90 },
+  { id: '6months', label: '6 meses', days: 180 },
+  { id: 'year', label: 'Ano', days: 365 },
+  { id: 'all', label: 'Todo o período', days: null },
+];
+
 const Profile = () => {
   const { userProfile, workouts, measurements } = useApp();
   const navigate = useNavigate();
+  const [selectedPeriod, setSelectedPeriod] = React.useState('month');
+
+  const periodWorkouts = useMemo(() => {
+    const period = PROGRESS_PERIODS.find(item => item.id === selectedPeriod) || PROGRESS_PERIODS[1];
+    if (period.id === 'all') return workouts;
+    const startDate = new Date();
+    startDate.setHours(0, 0, 0, 0);
+    if (period.id === 'week') {
+      const weekday = startDate.getDay();
+      const offset = userProfile?.preferences?.firstDayOfWeek === 'sunday'
+        ? weekday
+        : (weekday + 6) % 7;
+      startDate.setDate(startDate.getDate() - offset);
+    } else {
+      startDate.setDate(startDate.getDate() - period.days);
+    }
+    return workouts.filter(workout => new Date(workout.date) >= startDate);
+  }, [workouts, selectedPeriod, userProfile?.preferences?.firstDayOfWeek]);
 
   const stats = useMemo(() => {
     let totalMinutes = 0;
     let totalVolume = 0;
     
-    workouts.forEach(workout => {
+    periodWorkouts.forEach(workout => {
       totalMinutes += workout.duration || 0;
       totalVolume += workout.volume || 0;
     });
     
     return {
-      workoutCount: workouts.length,
-      totalHours: Math.floor(totalMinutes / 60),
+      workoutCount: periodWorkouts.length,
+      totalMinutes,
       totalVolume,
     };
-  }, [workouts]);
+  }, [periodWorkouts]);
 
   const chartData = useMemo(() => {
-    const last30Days = workouts
-      .filter(w => {
-        const workoutDate = new Date(w.date);
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        return workoutDate >= thirtyDaysAgo;
-      })
-      .slice(0, 10)
-      .reverse()
+    return [...periodWorkouts]
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .slice(-12)
       .map(w => ({
         date: new Date(w.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
         volume: w.volume,
       }));
-    
-    return last30Days;
-  }, [workouts]);
+  }, [periodWorkouts]);
 
   const age = useMemo(() => {
     if (!userProfile?.birthDate) return null;
@@ -57,13 +76,16 @@ const Profile = () => {
   }, [userProfile]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white pb-20">
-      <div className="max-w-md mx-auto px-4 pt-8">
+    <div className="min-h-screen bg-[#090a0e] text-white pb-20">
+      <div className="max-w-md mx-auto px-4 pt-7">
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
+          <div>
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400">Seu espaço</p>
+            <h1 className="text-3xl font-bold tracking-tight" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             Perfil
-          </h1>
+            </h1>
+          </div>
           <Button
             onClick={() => navigate('/configuracoes')}
             variant="ghost"
@@ -75,14 +97,22 @@ const Profile = () => {
         </div>
 
         {/* User Info */}
-        <div className="bg-[#1a1a1b] rounded-2xl p-6 mb-6 border border-gray-800">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-2xl font-bold">
+        <div className="mb-6 rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#1a1e29] to-[#12151b] p-5 shadow-[0_14px_40px_rgba(0,0,0,0.18)]">
+          <div className="mb-5 flex items-center gap-3.5">
+          {userProfile?.photo ? (
+            <img
+              src={userProfile.photo}
+              alt="Foto do perfil"
+              className="h-16 w-16 shrink-0 rounded-2xl border border-white/10 object-cover shadow-lg shadow-blue-950/30"
+            />
+          ) : (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-violet-600 text-2xl font-bold shadow-lg shadow-blue-950/30">
               {userProfile?.name?.charAt(0) || 'U'}
             </div>
-            <div className="flex-1">
-              <h2 className="text-xl font-bold mb-1">{userProfile?.name || 'Usuário'}</h2>
-              <div className="flex gap-4 text-sm text-gray-400">
+          )}
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-lg font-bold">{userProfile?.name || 'Usuário'}</h2>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-400">
                 <span>{userProfile?.weight || 70} kg</span>
                 <span>{userProfile?.height || 170} cm</span>
                 {age && <span>{age} anos</span>}
@@ -98,25 +128,29 @@ const Profile = () => {
             </Button>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-gray-800">
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-1 mb-1">
-                <Dumbbell size={16} className="text-blue-500" />
-                <p className="text-2xl font-bold">{stats.workoutCount}</p>
+          <div className="grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-4">
+            <div className="rounded-xl bg-black/20 px-1 py-2 text-center">
+              <div className="mb-1 flex items-center justify-center gap-1">
+                <Dumbbell size={14} className="text-blue-400" />
+                <p className="text-xl font-bold tabular-nums">{stats.workoutCount}</p>
               </div>
               <p className="text-xs text-gray-400">Treinos</p>
             </div>
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-1 mb-1">
-                <Clock size={16} className="text-purple-500" />
-                <p className="text-2xl font-bold">{stats.totalHours}h</p>
+            <div className="rounded-xl bg-black/20 px-1 py-2 text-center">
+              <div className="mb-1 flex items-center justify-center gap-1">
+                <Clock size={14} className="text-purple-400" />
+                <p className="text-base font-bold tabular-nums">
+                  {stats.totalMinutes >= 60
+                    ? `${Math.floor(stats.totalMinutes / 60)}h ${stats.totalMinutes % 60}m`
+                    : `${stats.totalMinutes}m`}
+                </p>
               </div>
               <p className="text-xs text-gray-400">Duração</p>
             </div>
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-1 mb-1">
-                <TrendingUp size={16} className="text-green-500" />
-                <p className="text-2xl font-bold">{stats.totalVolume}</p>
+            <div className="rounded-xl bg-black/20 px-1 py-2 text-center">
+              <div className="mb-1 flex items-center justify-center gap-1">
+                <TrendingUp size={14} className="text-green-400" />
+                <p className="text-xl font-bold tabular-nums">{stats.totalVolume}</p>
               </div>
               <p className="text-xs text-gray-400">kg Total</p>
             </div>
@@ -124,9 +158,24 @@ const Profile = () => {
         </div>
 
         {/* Progress Chart */}
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="text-lg font-bold">Progresso</h3>
+          <select
+            value={selectedPeriod}
+            onChange={event => setSelectedPeriod(event.target.value)}
+            aria-label="Período do progresso"
+            className="h-9 max-w-40 rounded-xl border border-white/10 bg-[#14171e] px-3 text-xs font-medium text-gray-200 outline-none focus:border-blue-500"
+          >
+            {PROGRESS_PERIODS.map(period => (
+              <option key={period.id} value={period.id} className="bg-[#14171e]">
+                {period.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {chartData.length > 0 && (
-          <div className="bg-[#1a1a1b] rounded-2xl p-6 mb-6 border border-gray-800">
-            <h3 className="text-lg font-semibold mb-4">Progresso de Volume</h3>
+          <div className="mb-6 rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#121419] p-4">
+            <h3 className="mb-4 font-semibold">Volume no período selecionado</h3>
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#333" />
@@ -145,11 +194,11 @@ const Profile = () => {
         {/* Body Measurements */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Medições Corporais</h3>
+            <h3 className="text-lg font-bold">Medições corporais</h3>
             <Button
               onClick={() => navigate('/medicoes/nova')}
               data-testid="add-measurement-button"
-              className="bg-blue-500 hover:bg-blue-600 rounded-full"
+              className="h-9 rounded-xl bg-blue-500/10 text-blue-300 hover:bg-blue-500/20"
               size="sm"
             >
               <Plus size={16} className="mr-1" />
@@ -158,50 +207,31 @@ const Profile = () => {
           </div>
 
           {measurements.length === 0 ? (
-            <div className="bg-[#1a1a1b] rounded-2xl p-8 border border-gray-800 text-center">
-              <TrendingUp size={48} className="mx-auto mb-4 text-gray-600" />
+            <div className="rounded-3xl border border-dashed border-white/10 bg-[#13161c] px-6 py-8 text-center">
+              <TrendingUp size={36} className="mx-auto mb-4 text-gray-600" />
               <p className="text-gray-400">Nenhuma medição registrada</p>
               <p className="text-sm text-gray-500 mt-2">Comece a acompanhar suas medidas</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {measurements.slice(0, 5).map((measurement) => (
+              {measurements.map((measurement) => (
                 <div
                   key={measurement.id}
                   onClick={() => navigate(`/medicoes/${measurement.id}`)}
-                  className="bg-[#1a1a1b] rounded-2xl p-5 border border-gray-800 hover:border-gray-700 transition-all cursor-pointer"
+                  className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#171a21] to-[#121419] px-4 py-3 transition-all hover:border-white/15 cursor-pointer"
                 >
-                  <div className="flex justify-between items-center mb-3">
-                    <span className="text-sm text-gray-400">
-                      {new Date(measurement.date).toLocaleDateString('pt-BR')}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    {measurement.weight && (
-                      <div>
-                        <span className="text-gray-400">Peso:</span>
-                        <span className="ml-2 font-semibold">{measurement.weight} kg</span>
-                      </div>
-                    )}
-                    {measurement.waist && (
-                      <div>
-                        <span className="text-gray-400">Cintura:</span>
-                        <span className="ml-2 font-semibold">{measurement.waist} cm</span>
-                      </div>
-                    )}
-                    {measurement.chest && (
-                      <div>
-                        <span className="text-gray-400">Peito:</span>
-                        <span className="ml-2 font-semibold">{measurement.chest} cm</span>
-                      </div>
-                    )}
-                    {measurement.arm && (
-                      <div>
-                        <span className="text-gray-400">Braço:</span>
-                        <span className="ml-2 font-semibold">{measurement.arm} cm</span>
-                      </div>
-                    )}
-                  </div>
+                  <span className="min-w-0 truncate text-sm text-gray-400">
+                    {new Date(measurement.date).toLocaleDateString('pt-BR', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {measurement.weight === null || measurement.weight === undefined || measurement.weight === ''
+                      ? '—'
+                      : `${Number(measurement.weight).toFixed(2)} kg`}
+                  </span>
                 </div>
               ))}
             </div>

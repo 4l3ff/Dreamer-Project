@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Edit, Trash2, Folder } from 'lucide-react';
+import { ArrowLeft, Plus, Edit, Trash2, Folder, FolderPlus } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { addItem, updateItem, deleteItem } from '../utils/db';
 import { toast } from 'sonner';
 
 const FolderManagement = () => {
   const navigate = useNavigate();
-  const { folders, refreshData } = useApp();
+  const { folders, routines, refreshData } = useApp();
 
   const [showDialog, setShowDialog] = useState(false);
   const [editingFolder, setEditingFolder] = useState(null);
@@ -71,9 +71,9 @@ const FolderManagement = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white pb-6">
+    <div className="min-h-screen bg-[#090a0e] pb-8 text-white">
       {/* Header */}
-      <div className="sticky top-0 bg-[#0a0a0b] border-b border-gray-800 z-10">
+      <div className="sticky top-0 z-10 border-b border-white/[0.06] bg-[#090a0e]/95 backdrop-blur-xl">
         <div className="max-w-md mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <Button
@@ -84,8 +84,8 @@ const FolderManagement = () => {
             >
               <ArrowLeft size={24} />
             </Button>
-            <h1 className="text-xl font-bold" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-              Gerenciar Pastas
+            <h1 className="text-lg font-bold tracking-tight" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
+              Pastas de rotinas
             </h1>
             <Button
               onClick={openNewFolder}
@@ -100,14 +100,15 @@ const FolderManagement = () => {
       </div>
 
       {/* Folder List */}
-      <div className="max-w-md mx-auto px-4 pt-6">
+      <div className="max-w-md mx-auto px-4 pt-5">
         {folders.length === 0 ? (
-          <div className="bg-[#1a1a1b] rounded-2xl p-8 border border-gray-800 text-center">
-            <Folder size={48} className="mx-auto mb-4 text-gray-600" />
-            <p className="text-gray-400 mb-4">Nenhuma pasta criada</p>
+          <div className="rounded-3xl border border-dashed border-white/10 bg-[#13161c] px-6 py-9 text-center">
+            <FolderPlus size={38} className="mx-auto mb-4 text-gray-600" />
+            <p className="text-gray-300">Suas rotinas ainda não têm pastas</p>
+            <p className="mb-4 mt-1 text-sm text-gray-500">Crie uma pasta para organizar seus treinos.</p>
             <Button
               onClick={openNewFolder}
-              className="bg-blue-500 hover:bg-blue-600"
+              className="rounded-xl bg-blue-500 hover:bg-blue-400"
             >
               <Plus size={20} className="mr-2" />
               Criar Pasta
@@ -118,11 +119,18 @@ const FolderManagement = () => {
             {folders.map((folder) => (
               <div
                 key={folder.id}
-                className="bg-[#1a1a1b] rounded-2xl p-5 border border-gray-800 flex items-center justify-between"
+                className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-gradient-to-r from-[#171a21] to-[#121419] p-4"
               >
-                <div className="flex items-center gap-3">
-                  <Folder size={24} className="text-blue-500" />
-                  <h3 className="font-semibold">{folder.name}</h3>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10">
+                    <Folder size={19} className="text-blue-400" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold">{folder.name}</h3>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {routines.filter(routine => routine.folderId === folder.id).length} rotinas
+                    </p>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -137,7 +145,7 @@ const FolderManagement = () => {
                     onClick={() => deleteFolder(folder.id)}
                     variant="ghost"
                     size="icon"
-                    className="text-red-500 hover:text-red-600"
+                    className="rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300"
                     data-testid={`delete-folder-${folder.id}`}
                   >
                     <Trash2 size={18} />
@@ -151,9 +159,10 @@ const FolderManagement = () => {
 
       {/* Folder Dialog */}
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="bg-[#1a1a1b] border-gray-800">
+        <DialogContent className="border-white/10 bg-[#151820] text-white">
           <DialogHeader>
             <DialogTitle>{editingFolder ? 'Editar Pasta' : 'Nova Pasta'}</DialogTitle>
+            <DialogDescription>Organize suas rotinas em pastas com um nome fácil de reconhecer.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
@@ -162,7 +171,7 @@ const FolderManagement = () => {
                 value={folderName}
                 onChange={(e) => setFolderName(e.target.value)}
                 placeholder="Ex: Upper Body, Push, Pull"
-                className="bg-[#111] border-gray-700"
+                className="h-11 rounded-xl border-white/[0.07] bg-[#0d0f13]"
                 data-testid="folder-name-input"
               />
             </div>

@@ -1,83 +1,142 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Camera } from 'lucide-react';
+import { ArrowLeft, Camera, ImagePlus, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import DateScrollPicker from '../components/DateScrollPicker';
-import { addItem } from '../utils/db';
+import { addItem, deleteItem, getItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
+
+const MEASUREMENT_GROUPS = [
+  {
+    title: 'Composição corporal',
+    fields: [
+      { key: 'weight', label: 'Peso corporal', unit: 'kg', step: '0.1' },
+      { key: 'bodyFat', label: 'Gordura corporal', unit: '%', step: '0.1' },
+    ],
+  },
+  {
+    title: 'Tronco',
+    fields: [
+      { key: 'neck', label: 'Pescoço', unit: 'cm' },
+      { key: 'shoulder', label: 'Ombro', unit: 'cm' },
+      { key: 'chest', label: 'Peito', unit: 'cm' },
+      { key: 'waist', label: 'Cintura', unit: 'cm' },
+      { key: 'abdomen', label: 'Abdômen', unit: 'cm' },
+      { key: 'hips', label: 'Quadril', unit: 'cm' },
+    ],
+  },
+  {
+    title: 'Braços e pernas',
+    fields: [
+      { key: 'arm', label: 'Braço', unit: 'cm' },
+      { key: 'biceps', label: 'Bíceps', unit: 'cm' },
+      { key: 'forearm', label: 'Antebraço', unit: 'cm' },
+      { key: 'leg', label: 'Perna', unit: 'cm' },
+      { key: 'thigh', label: 'Coxa', unit: 'cm' },
+      { key: 'calf', label: 'Panturrilha', unit: 'cm' },
+    ],
+  },
+];
+
+const EMPTY_MEASUREMENTS = Object.fromEntries(
+  MEASUREMENT_GROUPS.flatMap(group => group.fields.map(field => [field.key, '']))
+);
 
 const NewMeasurement = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
   const { refreshData } = useApp();
 
   const [date, setDate] = useState(new Date());
   const [image, setImage] = useState(null);
-  const [measurements, setMeasurements] = useState({
-    weight: '',
-    waist: '',
-    chest: '',
-    arm: '',
-    leg: '',
-    bodyFat: '',
-    neck: '',
-    shoulder: '',
-    biceps: '',
-    forearm: '',
-    abdomen: '',
-    hips: '',
-    thigh: '',
-    calf: '',
-  });
+  const [measurements, setMeasurements] = useState(EMPTY_MEASUREMENTS);
+  const [existingMeasurement, setExistingMeasurement] = useState(null);
+  const [isEditing, setIsEditing] = useState(!id);
+
+  useEffect(() => {
+    if (!id) return undefined;
+    let isActive = true;
+
+    const loadMeasurement = async () => {
+      try {
+        const record = await getItem('measurements', id);
+        if (!record) {
+          toast.error('Medição não encontrada');
+          navigate('/perfil', { replace: true });
+          return;
+        }
+        if (!isActive) return;
+        setExistingMeasurement(record);
+        setDate(new Date(record.date));
+        setImage(record.image || null);
+        setMeasurements(Object.fromEntries(
+          Object.keys(EMPTY_MEASUREMENTS).map(key => [
+            key,
+            record[key] === null || record[key] === undefined ? '' : String(record[key]),
+          ])
+        ));
+      } catch (error) {
+        console.error('Error loading measurement:', error);
+        if (isActive) toast.error('Não foi possível carregar a medição');
+      }
+    };
+    loadMeasurement();
+    return () => {
+      isActive = false;
+    };
+  }, [id, navigate]);
 
   const updateMeasurement = (field, value) => {
-    setMeasurements(prev => ({ ...prev, [field]: value }));
+    setMeasurements(previous => ({ ...previous, [field]: value }));
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImage(reader.result);
-      };
-      reader.readAsDataURL(file);
+  const handleImageUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Escolha uma imagem de até 10 MB');
+      event.target.value = '';
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = () => setImage(reader.result);
+    reader.onerror = () => toast.error('Não foi possível ler essa imagem');
+    reader.readAsDataURL(file);
   };
 
   const saveMeasurement = async () => {
-    const hasData = Object.values(measurements).some(val => val !== '');
+    const hasData = Object.values(measurements).some(value => value !== '');
     if (!hasData) {
       toast.error('Preencha pelo menos uma medição');
       return;
     }
+    if (id && !existingMeasurement) {
+      toast.error('Aguarde o carregamento da medição antes de salvar');
+      return;
+    }
 
+    const numericMeasurements = Object.fromEntries(
+      Object.entries(measurements).map(([key, value]) => [
+        key,
+        value === '' ? null : Number.parseFloat(value),
+      ])
+    );
     const measurement = {
-      id: `measurement_${Date.now()}`,
+      ...(existingMeasurement || {}),
+      id: id || `measurement_${Date.now()}`,
       date: date.toISOString(),
       image,
-      weight: parseFloat(measurements.weight) || null,
-      waist: parseFloat(measurements.waist) || null,
-      chest: parseFloat(measurements.chest) || null,
-      arm: parseFloat(measurements.arm) || null,
-      leg: parseFloat(measurements.leg) || null,
-      bodyFat: parseFloat(measurements.bodyFat) || null,
-      neck: parseFloat(measurements.neck) || null,
-      shoulder: parseFloat(measurements.shoulder) || null,
-      biceps: parseFloat(measurements.biceps) || null,
-      forearm: parseFloat(measurements.forearm) || null,
-      abdomen: parseFloat(measurements.abdomen) || null,
-      hips: parseFloat(measurements.hips) || null,
-      thigh: parseFloat(measurements.thigh) || null,
-      calf: parseFloat(measurements.calf) || null,
-      createdAt: new Date().toISOString(),
+      ...numericMeasurements,
+      createdAt: existingMeasurement?.createdAt || new Date().toISOString(),
     };
 
     try {
-      await addItem('measurements', measurement);
+      if (id) await updateItem('measurements', measurement);
+      else await addItem('measurements', measurement);
       await refreshData();
-      toast.success('Medição registrada!');
+      toast.success(id ? 'Medição atualizada!' : 'Medição registrada!');
       navigate('/perfil');
     } catch (error) {
       console.error('Error saving measurement:', error);
@@ -85,246 +144,128 @@ const NewMeasurement = () => {
     }
   };
 
+  const removeMeasurement = async () => {
+    if (!id || !existingMeasurement || !window.confirm('Excluir permanentemente esta medição? Esta ação não pode ser desfeita.')) return;
+    try {
+      await deleteItem('measurements', id);
+      await refreshData();
+      toast.success('Medição excluída');
+      navigate('/perfil');
+    } catch (error) {
+      console.error('Error deleting measurement:', error);
+      toast.error('Não foi possível excluir a medição');
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white pb-6">
-      {/* Header */}
-      <div className="sticky top-0 bg-[#0a0a0b] border-b border-gray-800 z-10">
-        <div className="max-w-md mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <Button
-              onClick={() => navigate('/perfil')}
-              variant="ghost"
-              size="icon"
-              data-testid="back-button"
-            >
-              <ArrowLeft size={24} />
-            </Button>
-            <h1 className="text-xl font-bold" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-              Registrar Medições
-            </h1>
-            <Button
-              onClick={saveMeasurement}
-              className="bg-blue-500 hover:bg-blue-600"
-              data-testid="save-measurement-button"
-            >
+    <div className="min-h-screen bg-[#090a0e] pb-10 text-white">
+      <header className="sticky top-0 z-10 border-b border-white/[0.06] bg-[#090a0e]/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-md items-center justify-between gap-3 px-4 py-3">
+          <Button onClick={() => navigate('/perfil')} variant="ghost" size="icon" aria-label="Voltar ao perfil" className="rounded-xl text-gray-300">
+            <ArrowLeft size={21} />
+          </Button>
+          <h1 className="min-w-0 flex-1 truncate text-center font-bold tracking-tight">
+            {id ? (isEditing ? 'Editar medição' : 'Medição') : 'Nova medição'}
+          </h1>
+          {id ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                onClick={isEditing ? saveMeasurement : () => setIsEditing(true)}
+                variant={isEditing ? 'default' : 'ghost'}
+                size={isEditing ? 'default' : 'icon'}
+                aria-label={isEditing ? 'Salvar medição' : 'Editar medição'}
+                title={isEditing ? 'Salvar' : 'Editar'}
+                className={isEditing ? 'h-9 rounded-xl bg-blue-500 px-3 hover:bg-blue-400' : 'h-9 w-9 rounded-xl text-gray-300'}
+                data-testid={isEditing ? 'save-measurement-button' : 'edit-measurement-button'}
+              >
+                {isEditing ? <span className="text-xs font-semibold">Salvar</span> : <Pencil size={17} />}
+              </Button>
+              {!isEditing && (
+                <Button
+                  type="button"
+                  onClick={removeMeasurement}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Excluir medição"
+                  title="Excluir medição"
+                  disabled={!existingMeasurement}
+                  className="h-9 w-9 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                >
+                  <Trash2 size={17} />
+                </Button>
+              )}
+            </div>
+          ) : (
+            <Button onClick={saveMeasurement} className="h-9 rounded-xl bg-blue-500 px-4 hover:bg-blue-400" data-testid="save-measurement-button">
               Salvar
             </Button>
-          </div>
+          )}
         </div>
-      </div>
+      </header>
 
-      {/* Form */}
-      <div className="max-w-md mx-auto px-4 pt-6">
-        {/* Date Picker */}
-        <div className="mb-6">
-          <DateScrollPicker
-            value={date}
-            onChange={setDate}
-            label="Data"
-          />
-        </div>
+      <main className="mx-auto max-w-md space-y-4 px-4 pt-5">
+        <DateScrollPicker value={date} onChange={setDate} label="Data da medição" disabled={!isEditing} />
 
-        {/* Progress Image */}
-        <div className="mb-6">
-          <label className="block text-sm font-medium mb-2">Imagem do progresso</label>
-          <div className="bg-[#1a1a1b] rounded-2xl p-6 border border-gray-800 text-center">
-            {image ? (
-              <div className="relative">
-                <img src={image} alt="Progress" className="w-full h-48 object-cover rounded-lg" />
-                <Button
-                  onClick={() => setImage(null)}
-                  variant="destructive"
-                  size="sm"
-                  className="absolute top-2 right-2"
-                >
-                  Remover
-                </Button>
-              </div>
-            ) : (
-              <label className="cursor-pointer">
-                <Camera size={48} className="mx-auto mb-2 text-gray-600" />
-                <p className="text-gray-400">Adicionar imagem</p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  className="hidden"
-                  data-testid="image-upload-input"
-                />
-              </label>
-            )}
-          </div>
-        </div>
-
-        {/* Measurements */}
-        <div>
-          <h2 className="text-lg font-semibold mb-4">Medições</h2>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Peso Corporal (kg)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.weight}
-                  onChange={(e) => updateMeasurement('weight', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                  data-testid="weight-input"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Gordura Corporal (%)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.bodyFat}
-                  onChange={(e) => updateMeasurement('bodyFat', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                  data-testid="bodyfat-input"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Cintura (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.waist}
-                  onChange={(e) => updateMeasurement('waist', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Peito (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.chest}
-                  onChange={(e) => updateMeasurement('chest', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Braço (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.arm}
-                  onChange={(e) => updateMeasurement('arm', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Perna (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.leg}
-                  onChange={(e) => updateMeasurement('leg', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Pescoço (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.neck}
-                  onChange={(e) => updateMeasurement('neck', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Ombro (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.shoulder}
-                  onChange={(e) => updateMeasurement('shoulder', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Bíceps (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.biceps}
-                  onChange={(e) => updateMeasurement('biceps', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Antebraço (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.forearm}
-                  onChange={(e) => updateMeasurement('forearm', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Abdômen (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.abdomen}
-                  onChange={(e) => updateMeasurement('abdomen', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Quadril (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.hips}
-                  onChange={(e) => updateMeasurement('hips', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Coxa (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.thigh}
-                  onChange={(e) => updateMeasurement('thigh', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-400 mb-1">Panturrilha (cm)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={measurements.calf}
-                  onChange={(e) => updateMeasurement('calf', e.target.value)}
-                  className="bg-[#1a1a1b] border-gray-800"
-                />
-              </div>
+        <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#111319] p-4">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
+              <Camera size={18} />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold">Foto de progresso</h2>
+              <p className="mt-0.5 text-xs text-gray-500">Opcional · armazenada neste dispositivo</p>
             </div>
           </div>
-        </div>
-      </div>
+          {image ? (
+            <div className="relative overflow-hidden rounded-xl border border-white/10">
+              <img src={image} alt="Progresso corporal" className="max-h-72 w-full object-cover" />
+              {isEditing && <Button
+                type="button"
+                onClick={() => setImage(null)}
+                variant="destructive"
+                size="icon"
+                aria-label="Remover foto"
+                className="absolute right-2 top-2 h-9 w-9 rounded-xl bg-red-500/90"
+              >
+                <Trash2 size={16} />
+              </Button>}
+            </div>
+          ) : isEditing ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/10 px-4 py-7 text-center transition hover:border-blue-500/30 hover:bg-blue-500/[0.03]">
+              <ImagePlus size={25} className="mb-2 text-gray-500" />
+              <span className="text-sm font-medium text-gray-300">Adicionar uma foto</span>
+              <span className="mt-1 text-xs text-gray-600">JPG, PNG ou outra imagem até 10 MB</span>
+              <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" data-testid="image-upload-input" />
+            </label>
+          ) : null}
+        </section>
+
+        {MEASUREMENT_GROUPS.map(group => (
+          <section key={group.title} className="rounded-2xl border border-white/[0.06] bg-[#14171d] p-4">
+            <h2 className="mb-3 text-sm font-semibold">{group.title}</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {group.fields.map(field => (
+                <div key={field.key}>
+                  <label htmlFor={`measurement-${field.key}`} className="mb-1.5 block text-xs text-gray-400">
+                    {field.label} <span className="text-gray-600">({field.unit})</span>
+                  </label>
+                  <Input
+                    id={`measurement-${field.key}`}
+                    type="number"
+                    min="0"
+                    step={field.step || '0.1'}
+                    value={measurements[field.key]}
+                    onChange={event => updateMeasurement(field.key, event.target.value)}
+                    readOnly={!isEditing}
+                    className="h-11 rounded-xl border-white/[0.07] bg-[#0d0f13] text-sm focus-visible:ring-blue-500"
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </main>
     </div>
   );
 };

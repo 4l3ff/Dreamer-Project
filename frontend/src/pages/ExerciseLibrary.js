@@ -1,27 +1,104 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Search, Dumbbell } from 'lucide-react';
+import { ArrowLeft, Plus, Search, Dumbbell, Pencil, ChevronRight, ImagePlus } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { addItem } from '../utils/db';
+import { Textarea } from '../components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { addItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
+import { createMediaPoster, getExercisePoster } from '../utils/exerciseMedia';
 
 const ExerciseLibrary = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { exercises, refreshData, setActiveWorkout, activeWorkout } = useApp();
-  const { fromWorkout, fromRoutine, routineData } = location.state || {};
+  const {
+    exercises,
+    refreshData,
+    setActiveWorkout,
+    activeWorkout,
+    routineDraft,
+    setRoutineDraft,
+    userProfile,
+  } = useApp();
+  const {
+    fromWorkout,
+    fromRoutine: routeFromRoutine,
+    routineData: routeRoutineData,
+    replaceExerciseId,
+  } = location.state || {};
+  const fromRoutine = routeFromRoutine || Boolean(routeRoutineData);
+  const manageLibrary = Boolean(location.state?.manageLibrary);
+  const routineData = routeRoutineData || routineDraft;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewExercise, setShowNewExercise] = useState(false);
+  const [editingExercise, setEditingExercise] = useState(null);
   const [newExerciseName, setNewExerciseName] = useState('');
-  const [newExerciseImage, setNewExerciseImage] = useState(null);
+  const [newExerciseMuscleGroup, setNewExerciseMuscleGroup] = useState('');
+  const [newExerciseSecondaryMuscleGroup, setNewExerciseSecondaryMuscleGroup] = useState('');
+  const [newExerciseEquipment, setNewExerciseEquipment] = useState('');
+  const [newExerciseDescription, setNewExerciseDescription] = useState('');
+  const [newExerciseInstructions, setNewExerciseInstructions] = useState('');
+  const [newExerciseMedia, setNewExerciseMedia] = useState(null);
+  const [newExerciseMediaType, setNewExerciseMediaType] = useState('');
+  const [newExercisePoster, setNewExercisePoster] = useState(null);
+  const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
+  const posterRequestId = useRef(0);
 
   const filteredExercises = exercises.filter(ex =>
-    ex.name.toLowerCase().includes(searchTerm.toLowerCase())
+    [ex.name, ex.muscleGroup, ex.secondaryMuscleGroup, ex.equipment]
+      .some(value => value?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
+
+  const handleMediaUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Escolha uma mídia de até 10 MB');
+      event.target.value = '';
+      return;
+    }
+
+    const requestId = ++posterRequestId.current;
+    setIsGeneratingPoster(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (requestId !== posterRequestId.current) return;
+      setNewExerciseMedia(reader.result);
+      setNewExerciseMediaType(file.type);
+      setNewExercisePoster(null);
+      createMediaPoster(file)
+        .then(poster => {
+          if (requestId === posterRequestId.current) setNewExercisePoster(poster);
+        })
+        .catch(error => {
+          if (requestId !== posterRequestId.current) return;
+          console.error('Error creating exercise media poster:', error);
+          toast.error('A mídia foi carregada, mas não foi possível gerar sua miniatura');
+        })
+        .finally(() => {
+          if (requestId === posterRequestId.current) setIsGeneratingPoster(false);
+        });
+    };
+    reader.onerror = () => {
+      if (requestId !== posterRequestId.current) return;
+      setIsGeneratingPoster(false);
+      toast.error('Não foi possível ler essa mídia');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const goBack = () => {
+    if (fromRoutine && routineData) {
+      navigate(routineData.id ? `/rotina/${routineData.id}` : '/rotina/nova', {
+        state: { fromRoutine: true },
+      });
+      return;
+    }
+    navigate(-1);
+  };
 
   const createExercise = async () => {
     if (!newExerciseName.trim()) {
@@ -30,56 +107,127 @@ const ExerciseLibrary = () => {
     }
 
     const exercise = {
-      id: `exercise_${Date.now()}`,
+      ...editingExercise,
+      id: editingExercise?.id || `exercise_${Date.now()}`,
       name: newExerciseName.trim(),
-      image: newExerciseImage,
-      createdAt: new Date().toISOString(),
+      muscleGroup: newExerciseMuscleGroup.trim(),
+      secondaryMuscleGroup: newExerciseSecondaryMuscleGroup.trim(),
+      equipment: newExerciseEquipment.trim(),
+      description: newExerciseDescription.trim(),
+      instructions: newExerciseInstructions.trim(),
+      image: newExerciseMediaType.startsWith('image/') ? newExerciseMedia : null,
+      media: newExerciseMedia,
+      poster: newExercisePoster,
+      mediaType: newExerciseMediaType,
+      createdAt: editingExercise?.createdAt || new Date().toISOString(),
     };
 
     try {
-      await addItem('exercises', exercise);
+      if (editingExercise) {
+        await updateItem('exercises', exercise);
+      } else {
+        await addItem('exercises', exercise);
+      }
       await refreshData();
-      toast.success('Exercício criado!');
+      toast.success(editingExercise ? 'Exercício atualizado!' : 'Exercício criado!');
       setShowNewExercise(false);
+      setEditingExercise(null);
       setNewExerciseName('');
-      setNewExerciseImage(null);
-      selectExercise(exercise);
+      setNewExerciseMuscleGroup('');
+      setNewExerciseSecondaryMuscleGroup('');
+      setNewExerciseEquipment('');
+      setNewExerciseDescription('');
+      setNewExerciseInstructions('');
+      setNewExerciseMedia(null);
+      setNewExerciseMediaType('');
+      setNewExercisePoster(null);
+      posterRequestId.current += 1;
+      setIsGeneratingPoster(false);
+      if (!manageLibrary && (fromWorkout || fromRoutine)) selectExercise(exercise);
     } catch (error) {
-      console.error('Error creating exercise:', error);
-      toast.error('Erro ao criar exercício');
+      console.error('Error saving exercise:', error);
+      toast.error(editingExercise ? 'Erro ao atualizar exercício' : 'Erro ao criar exercício');
     }
+  };
+
+  const openNewExercise = () => {
+    setEditingExercise(null);
+    setNewExerciseName('');
+    setNewExerciseMuscleGroup('');
+    setNewExerciseSecondaryMuscleGroup('');
+    setNewExerciseEquipment('');
+    setNewExerciseDescription('');
+    setNewExerciseInstructions('');
+    setNewExerciseMedia(null);
+    setNewExerciseMediaType('');
+    setNewExercisePoster(null);
+    posterRequestId.current += 1;
+    setIsGeneratingPoster(false);
+    setShowNewExercise(true);
+  };
+
+  const openEditExercise = (exercise) => {
+    setEditingExercise(exercise);
+    setNewExerciseName(exercise.name || '');
+    setNewExerciseMuscleGroup(exercise.muscleGroup || '');
+    setNewExerciseSecondaryMuscleGroup(exercise.secondaryMuscleGroup || '');
+    setNewExerciseEquipment(exercise.equipment || '');
+    setNewExerciseDescription(exercise.description || '');
+    setNewExerciseInstructions(exercise.instructions || '');
+    setNewExerciseMedia(exercise.media || exercise.image || null);
+    setNewExerciseMediaType(exercise.mediaType || '');
+    setNewExercisePoster(exercise.poster || getExercisePoster(exercise));
+    posterRequestId.current += 1;
+    setIsGeneratingPoster(false);
+    setShowNewExercise(true);
   };
 
   const selectExercise = (exercise) => {
     const exerciseData = {
       ...exercise,
+      exerciseId: exercise.id,
+      id: `exercise_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       sets: Array(3).fill(null).map(() => ({
-        weight: 0,
-        reps: 0,
+        weight: '',
+        reps: '',
         completed: false,
       })),
-      restTime: 60,
+      restTime: userProfile?.preferences?.defaultRestEnabled
+        ? userProfile.preferences.defaultRestTime
+        : 0,
       note: '',
     };
 
     if (fromWorkout) {
       // Add to active workout
       if (activeWorkout) {
+        const nextExercises = replaceExerciseId
+          ? (activeWorkout.exercises || []).map(currentExercise => (
+            currentExercise.id === replaceExerciseId
+              ? {
+                ...exerciseData,
+                id: currentExercise.id,
+                sets: currentExercise.sets,
+                restTime: currentExercise.restTime,
+                note: currentExercise.note,
+                supersetId: currentExercise.supersetId,
+              }
+              : currentExercise
+          ))
+          : [...(activeWorkout.exercises || []), exerciseData];
         const updatedWorkout = {
           ...activeWorkout,
-          exercises: [...(activeWorkout.exercises || []), exerciseData],
+          exercises: nextExercises,
         };
         setActiveWorkout(updatedWorkout);
       }
       navigate(-1);
     } else if (fromRoutine && routineData) {
-      // Add to routine being created/edited
       const updatedExercises = [...(routineData.exercises || []), exerciseData];
-      navigate('/rotina/nova', {
-        state: {
-          ...routineData,
-          exercises: updatedExercises,
-        },
+      const updatedRoutine = { ...routineData, exercises: updatedExercises };
+      setRoutineDraft(updatedRoutine);
+      navigate(routineData.id ? `/rotina/${routineData.id}` : '/rotina/nova', {
+        state: { fromRoutine: true },
       });
     } else {
       navigate(-1);
@@ -93,7 +241,7 @@ const ExerciseLibrary = () => {
         <div className="max-w-md mx-auto px-4 py-4">
           <div className="flex items-center justify-between mb-4">
             <Button
-              onClick={() => navigate(-1)}
+              onClick={goBack}
               variant="ghost"
               size="icon"
               data-testid="back-button"
@@ -104,7 +252,7 @@ const ExerciseLibrary = () => {
               Biblioteca de Exercícios
             </h1>
             <Button
-              onClick={() => setShowNewExercise(true)}
+              onClick={openNewExercise}
               variant="ghost"
               size="icon"
               data-testid="new-exercise-button"
@@ -144,84 +292,252 @@ const ExerciseLibrary = () => {
           </div>
         ) : (
           <div className="space-y-2">
-            {filteredExercises.map((exercise) => (
+            {filteredExercises.map((exercise) => {
+              const media = exercise.media || exercise.image;
+              const poster = getExercisePoster(exercise);
+              const isVideo = exercise.mediaType?.startsWith('video/');
+              return (
               <div
                 key={exercise.id}
-                onClick={() => selectExercise(exercise)}
+                onClick={() => {
+                  if (manageLibrary) openEditExercise(exercise);
+                  else if (fromWorkout || fromRoutine) selectExercise(exercise);
+                  else navigate(`/exercicios/${encodeURIComponent(exercise.id)}`, { state: { exercise } });
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') {
+                    if (manageLibrary) openEditExercise(exercise);
+                    else if (fromWorkout || fromRoutine) selectExercise(exercise);
+                    else navigate(`/exercicios/${encodeURIComponent(exercise.id)}`, { state: { exercise } });
+                  }
+                }}
+                role="button"
+                tabIndex={0}
                 data-testid={`exercise-${exercise.id}`}
-                className="bg-[#1a1a1b] rounded-xl p-4 border border-gray-800 hover:border-gray-700 transition-all cursor-pointer"
+                className={`bg-[#151820] rounded-2xl p-3.5 border border-white/[0.06] hover:border-white/15 transition-all ${
+                  manageLibrary || fromWorkout || fromRoutine ? 'cursor-pointer' : ''
+                }`}
               >
                 <div className="flex items-center gap-3">
-                  {exercise.image ? (
-                    <img
-                      src={exercise.image}
-                      alt={exercise.name}
-                      className="w-12 h-12 rounded-lg object-cover"
-                    />
+                  {poster || (media && !isVideo) ? (
+                    <img src={poster || media} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                  ) : media && isVideo ? (
+                    <video src={media} poster={poster || undefined} muted playsInline preload="auto" controls={false} className="h-12 w-12 shrink-0 rounded-xl bg-black object-cover" />
                   ) : (
-                    <div className="w-12 h-12 rounded-lg bg-blue-500/20 flex items-center justify-center">
-                      <Dumbbell size={24} className="text-blue-500" />
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-500/10">
+                      <Dumbbell size={21} className="text-blue-400" />
                     </div>
                   )}
-                  <h3 className="font-semibold">{exercise.name}</h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-semibold">{exercise.name}</h3>
+                    {(exercise.muscleGroup || exercise.secondaryMuscleGroup || exercise.equipment) && (
+                      <p className="mt-1 truncate text-xs text-gray-500">
+                        {[exercise.muscleGroup, exercise.equipment].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                  {manageLibrary ? (
+                    <Pencil size={16} className="shrink-0 text-gray-500" />
+                  ) : !fromWorkout && !fromRoutine ? (
+                    <ChevronRight size={17} className="shrink-0 text-gray-600" />
+                  ) : null}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* New Exercise Dialog */}
-      <Dialog open={showNewExercise} onOpenChange={setShowNewExercise}>
-        <DialogContent className="bg-[#1a1a1b] border-gray-800">
-          <DialogHeader>
-            <DialogTitle>Criar Novo Exercício</DialogTitle>
+      <Dialog open={showNewExercise} onOpenChange={open => {
+        setShowNewExercise(open);
+        if (!open) {
+          setEditingExercise(null);
+          posterRequestId.current += 1;
+          setIsGeneratingPoster(false);
+        }
+      }}>
+        <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-3xl border border-white/10 bg-[#11141c] p-0 text-white shadow-2xl sm:max-w-lg">
+          <DialogHeader className="border-b border-white/[0.07] bg-gradient-to-r from-blue-500/[0.09] via-violet-500/[0.06] to-transparent px-5 pb-4 pt-5 text-left">
+            <div className="flex items-center gap-3 pr-8">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-400/20 to-violet-500/20 text-blue-200 ring-1 ring-white/10">
+                <Dumbbell size={21} />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-bold tracking-tight">
+                  {editingExercise ? 'Editar exercício' : 'Novo exercício'}
+                </DialogTitle>
+                <DialogDescription className="mt-1 text-xs leading-relaxed text-gray-400">
+                  Personalize sua biblioteca com os detalhes do movimento.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="space-y-4 pt-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Nome do Exercício</label>
-              <Input
-                value={newExerciseName}
-                onChange={(e) => setNewExerciseName(e.target.value)}
-                placeholder="Ex: Supino reto"
-                className="bg-[#111] border-gray-700"
-                data-testid="new-exercise-name-input"
-              />
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-2">Imagem/GIF (Opcional)</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  const file = e.target.files[0];
-                  if (file) {
-                    const reader = new FileReader();
-                    reader.onloadend = () => {
-                      setNewExerciseImage(reader.result);
-                    };
-                    reader.readAsDataURL(file);
-                  }
-                }}
-                className="w-full text-sm text-gray-400"
-              />
-            </div>
+          <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 pt-4">
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-200">Demonstração visual</h3>
+                <span className="rounded-full bg-white/[0.05] px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-gray-500">Opcional</span>
+              </div>
+              <label
+                htmlFor="exercise-media-input"
+                className="group flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-white/10 bg-gradient-to-r from-blue-500/[0.06] to-violet-500/[0.08] p-3 transition hover:border-blue-400/30 hover:from-blue-500/[0.1] hover:to-violet-500/[0.12]"
+              >
+                <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#0b0d12]">
+                  {newExerciseMedia ? (
+                    newExerciseMediaType.startsWith('video/') ? (
+                      <video src={newExerciseMedia} poster={newExercisePoster || undefined} autoPlay loop muted playsInline controls={false} className="h-full w-full object-cover" />
+                    ) : (
+                      <img src={newExerciseMedia} alt="Prévia do exercício" className="h-full w-full object-cover" />
+                    )
+                  ) : (
+                    <ImagePlus size={28} className="text-blue-300 transition group-hover:scale-110" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-gray-100">Imagem, GIF, WebP ou vídeo</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-gray-400">
+                    Escolha uma demonstração para identificar o exercício rapidamente.
+                  </span>
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-blue-200 transition group-hover:bg-white/10">
+                    <ImagePlus size={14} />
+                    {isGeneratingPoster ? 'Preparando miniatura...' : newExerciseMedia ? 'Trocar mídia' : 'Escolher mídia'}
+                  </span>
+                </span>
+                <input
+                  id="exercise-media-input"
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={handleMediaUpload}
+                  disabled={isGeneratingPoster}
+                  className="hidden"
+                  aria-label="Escolher imagem, GIF, WebP ou vídeo"
+                />
+              </label>
+              <p className="text-[11px] text-gray-500">Armazenada neste dispositivo · até 10 MB</p>
+              {newExerciseMedia && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setNewExerciseMedia(null);
+                    setNewExerciseMediaType('');
+                    setNewExercisePoster(null);
+                    posterRequestId.current += 1;
+                    setIsGeneratingPoster(false);
+                  }}
+                  disabled={isGeneratingPoster}
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-0 text-xs text-gray-400 hover:text-red-300"
+                >
+                  Remover mídia
+                </Button>
+              )}
+            </section>
 
-            <div className="flex gap-2 pt-4">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-200">Informações do exercício</h3>
+                <span className="text-[11px] text-gray-500">Nome obrigatório</span>
+              </div>
+              <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+                <div>
+                  <label htmlFor="exercise-name" className="mb-1.5 block text-xs font-medium text-gray-300">Nome</label>
+                  <Input
+                    id="exercise-name"
+                    value={newExerciseName}
+                    onChange={event => setNewExerciseName(event.target.value)}
+                    placeholder="Ex.: Supino reto"
+                    className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                    data-testid="new-exercise-name-input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="exercise-primary-muscle" className="mb-1.5 block text-xs font-medium text-gray-300">Grupo muscular principal</label>
+                    <Input
+                      id="exercise-primary-muscle"
+                      value={newExerciseMuscleGroup}
+                      onChange={event => setNewExerciseMuscleGroup(event.target.value)}
+                      placeholder="Ex.: Peito"
+                      className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="exercise-secondary-muscle" className="mb-1.5 block text-xs font-medium text-gray-300">Grupo secundário</label>
+                    <Input
+                      id="exercise-secondary-muscle"
+                      value={newExerciseSecondaryMuscleGroup}
+                      onChange={event => setNewExerciseSecondaryMuscleGroup(event.target.value)}
+                      placeholder="Ex.: Tríceps"
+                      className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="exercise-equipment" className="mb-1.5 block text-xs font-medium text-gray-300">Equipamento</label>
+                  <Input
+                    id="exercise-equipment"
+                    value={newExerciseEquipment}
+                    onChange={event => setNewExerciseEquipment(event.target.value)}
+                    placeholder="Ex.: Barra e banco"
+                    className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold text-gray-200">Execução e objetivo</h3>
+              <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+                <div>
+                  <label htmlFor="exercise-description" className="mb-1.5 block text-xs font-medium text-gray-300">Para que serve</label>
+                  <Textarea
+                    id="exercise-description"
+                    value={newExerciseDescription}
+                    onChange={event => setNewExerciseDescription(event.target.value)}
+                    placeholder="Descreva os músculos trabalhados e o objetivo."
+                    className="min-h-20 resize-y rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="exercise-instructions" className="mb-1.5 block text-xs font-medium text-gray-300">Como fazer</label>
+                  <Textarea
+                    id="exercise-instructions"
+                    value={newExerciseInstructions}
+                    onChange={event => setNewExerciseInstructions(event.target.value)}
+                    placeholder="Explique a execução e os cuidados importantes."
+                    className="min-h-24 resize-y rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-white/[0.07] bg-[#11141c]/95 px-5 pb-1 pt-4 backdrop-blur-xl">
               <Button
                 onClick={() => setShowNewExercise(false)}
                 variant="outline"
-                className="flex-1"
+                className="h-11 flex-1 rounded-xl border-white/10 bg-white/[0.04] text-gray-300 hover:bg-white/[0.08] hover:text-white"
               >
                 Cancelar
               </Button>
               <Button
                 onClick={createExercise}
-                className="flex-1 bg-blue-500 hover:bg-blue-600"
+                disabled={isGeneratingPoster}
+                className="h-11 flex-1 rounded-xl bg-gradient-to-r from-blue-500 to-violet-500 font-semibold text-white shadow-lg shadow-blue-950/30 transition hover:brightness-110"
                 data-testid="create-exercise-button"
               >
-                Criar e Adicionar
+                {isGeneratingPoster
+                  ? 'Preparando miniatura...'
+                  : editingExercise
+                    ? 'Salvar alterações'
+                    : (fromWorkout || fromRoutine)
+                      ? 'Criar e adicionar'
+                      : 'Criar exercício'}
               </Button>
             </div>
           </div>

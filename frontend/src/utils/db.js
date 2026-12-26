@@ -1,148 +1,605 @@
 // IndexedDB configuration for Dreamer PWA
+import repDbExercises from '../repDbExercises';
 
 const DB_NAME = 'DreamerDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const STORE_NAMES = ['workouts', 'routines', 'exercises', 'folders', 'measurements', 'userProfile'];
+const DEFAULT_EXERCISES = [
+  {
+    id: 'builtin_supino_reto',
+    name: 'Supino reto',
+    muscleGroup: 'Peito, tríceps e ombros',
+    equipment: 'Barra e banco reto',
+    description: 'Exercício composto para fortalecer principalmente o peitoral.',
+    instructions: 'Deite no banco, mantenha os pés apoiados e as escápulas firmes. Desça a barra com controle até próximo ao peito e empurre de volta sem travar os cotovelos.',
+    media: '/exercises/exercisesdb/bench-press.mp4',
+    image: '/exercises/exercisesdb/bench-press.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/bench-press-poster.jpg',
+  },
+  {
+    id: 'builtin_agachamento_livre',
+    name: 'Agachamento livre',
+    muscleGroup: 'Quadríceps, glúteos e posteriores',
+    equipment: 'Barra e rack',
+    description: 'Movimento composto para força e desenvolvimento das pernas.',
+    instructions: 'Posicione a barra com segurança, mantenha o tronco firme e os pés estáveis. Flexione quadris e joelhos de forma controlada e retorne empurrando o chão.',
+    media: '/exercises/exercisesdb/bodyweight-squat.mp4',
+    image: '/exercises/exercisesdb/bodyweight-squat.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/bodyweight-squat-poster.jpg',
+  },
+  {
+    id: 'builtin_levantamento_terra',
+    name: 'Levantamento terra',
+    muscleGroup: 'Posteriores, glúteos e costas',
+    equipment: 'Barra e anilhas',
+    description: 'Movimento composto de força para a cadeia posterior.',
+    instructions: 'Com a barra próxima às canelas, firme o abdômen e mantenha a coluna neutra. Estenda quadris e joelhos juntos; desça a barra com controle.',
+    media: '/exercises/exercisesdb/conventional-deadlift.mp4',
+    image: '/exercises/exercisesdb/conventional-deadlift.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/conventional-deadlift-poster.jpg',
+  },
+  {
+    id: 'builtin_leg_press',
+    name: 'Leg press 45°',
+    muscleGroup: 'Quadríceps e glúteos',
+    equipment: 'Máquina leg press',
+    description: 'Exercício de empurrar para trabalhar a parte inferior do corpo.',
+    instructions: 'Apoie os pés na plataforma e mantenha o quadril no encosto. Desça até uma amplitude confortável sem tirar a lombar do apoio e empurre sem travar os joelhos.',
+    media: '/exercises/exercisesdb/leg-press.mp4',
+    image: '/exercises/exercisesdb/leg-press.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/leg-press-poster.jpg',
+  },
+  {
+    id: 'builtin_puxada_frontal',
+    name: 'Puxada frontal',
+    muscleGroup: 'Costas e bíceps',
+    equipment: 'Polia alta e barra',
+    description: 'Exercício de puxada vertical para as costas.',
+    instructions: 'Sente-se com as coxas firmes sob o apoio. Puxe a barra em direção à parte alta do peito, mantendo o tronco estável, e retorne devagar.',
+    media: '/exercises/exercisesdb/lat-pulldown.mp4',
+    image: '/exercises/exercisesdb/lat-pulldown.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/lat-pulldown-poster.jpg',
+  },
+  {
+    id: 'builtin_remada_baixa',
+    name: 'Remada baixa',
+    muscleGroup: 'Costas e bíceps',
+    equipment: 'Polia baixa e puxador',
+    description: 'Exercício de puxada horizontal para as costas.',
+    instructions: 'Sente-se com a coluna neutra e os braços estendidos. Puxe o acessório em direção ao abdômen sem balançar o tronco e volte com controle.',
+    media: '/exercises/exercisesdb/seated-cable-row.mp4',
+    image: '/exercises/exercisesdb/seated-cable-row.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/seated-cable-row-poster.jpg',
+  },
+  {
+    id: 'builtin_desenvolvimento_halteres',
+    name: 'Desenvolvimento com halteres',
+    muscleGroup: 'Ombros e tríceps',
+    equipment: 'Halteres e banco',
+    description: 'Exercício de empurrar vertical para os ombros.',
+    instructions: 'Sente-se com os halteres na altura dos ombros. Empurre para cima com controle e retorne até uma amplitude confortável, mantendo o tronco firme.',
+    media: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
+    image: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/dumbbell-shoulder-press-poster.jpg',
+  },
+  {
+    id: 'builtin_rosca_direta',
+    name: 'Rosca direta',
+    muscleGroup: 'Bíceps e antebraços',
+    equipment: 'Barra ou halteres',
+    description: 'Exercício de flexão do cotovelo para os bíceps.',
+    instructions: 'Mantenha os cotovelos próximos ao corpo. Flexione os braços sem balançar o tronco e desça o peso lentamente.',
+    media: '/exercises/exercisesdb/barbell-biceps-curl.mp4',
+    image: '/exercises/exercisesdb/barbell-biceps-curl.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/barbell-biceps-curl-poster.jpg',
+  },
+  {
+    id: 'builtin_triceps_pulley',
+    name: 'Tríceps pulley',
+    muscleGroup: 'Tríceps',
+    equipment: 'Polia alta e barra ou corda',
+    description: 'Exercício de extensão do cotovelo para os tríceps.',
+    instructions: 'Mantenha os cotovelos junto ao corpo. Estenda os braços para baixo sem mover os ombros e retorne devagar.',
+    media: '/exercises/exercisesdb/triceps-pushdown.mp4',
+    image: '/exercises/exercisesdb/triceps-pushdown.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/triceps-pushdown-poster.jpg',
+  },
+  {
+    id: 'builtin_pullover',
+    name: 'Pullover',
+    muscleGroup: 'Peitoral e dorsais',
+    equipment: 'Halter e banco',
+    description: 'Exercício de extensão dos ombros que trabalha o peitoral e os dorsais.',
+    instructions: 'Deite no banco com os pés apoiados e segure um halter sobre o peito. Leve-o para trás da cabeça com os cotovelos levemente flexionados e retorne com controle.',
+    media: '/exercises/exercisesdb/dumbbell-pullover.mp4',
+    image: '/exercises/exercisesdb/dumbbell-pullover.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/dumbbell-pullover-poster.jpg',
+  },
+  {
+    id: 'builtin_crossover_polia',
+    name: 'Crossover polia',
+    muscleGroup: 'Peitoral',
+    equipment: 'Polias',
+    description: 'Exercício de adução dos braços na polia para trabalhar o peitoral.',
+    instructions: 'Fique entre as polias e segure os puxadores. Com leve flexão dos cotovelos, traga as mãos à frente do corpo e retorne lentamente.',
+  },
+  {
+    id: 'builtin_crucifixo',
+    name: 'Crucifixo',
+    muscleGroup: 'Peitoral',
+    equipment: 'Halteres e banco',
+    description: 'Movimento de abertura e fechamento dos braços para trabalhar o peitoral.',
+    instructions: 'Deite no banco com os halteres acima do peito e os cotovelos levemente flexionados. Abra os braços até uma amplitude confortável e retorne sem bater os halteres.',
+  },
+  {
+    id: 'builtin_push_up',
+    name: 'Flexão de braço',
+    muscleGroup: 'Peitoral, tríceps e ombros',
+    equipment: 'Peso corporal',
+    description: 'Exercício de empurrar com o peso corporal que fortalece o tronco e os braços.',
+    instructions: 'Apoie as mãos um pouco além da largura dos ombros e mantenha o corpo alinhado. Desça o peito com controle e empurre o chão para voltar.',
+  },
+  {
+    id: 'builtin_triceps_kickback',
+    name: 'Coice duplo',
+    muscleGroup: 'Tríceps',
+    equipment: 'Halteres',
+    description: 'Extensão dos cotovelos com os braços junto ao tronco para trabalhar o tríceps.',
+    instructions: 'Incline o tronco com a coluna neutra e mantenha os cotovelos junto ao corpo. Estenda os dois braços para trás e retorne devagar.',
+  },
+  {
+    id: 'builtin_skullcrusher',
+    name: 'Tríceps testa barra',
+    muscleGroup: 'Tríceps',
+    equipment: 'Barra e banco',
+    description: 'Extensão de cotovelos deitado para fortalecer o tríceps.',
+    instructions: 'Deite no banco e segure a barra acima do peito. Flexione os cotovelos levando a barra em direção à testa sem movimentar os braços e estenda novamente.',
+  },
+  {
+    id: 'builtin_french_press',
+    name: 'Francês duplo',
+    muscleGroup: 'Tríceps',
+    equipment: 'Halter',
+    description: 'Extensão dos cotovelos acima da cabeça com foco no tríceps.',
+    instructions: 'Segure um halter com as duas mãos acima da cabeça. Flexione os cotovelos levando o peso atrás da cabeça e estenda sem arquear a lombar.',
+  },
+  {
+    id: 'builtin_bike',
+    name: 'Bike',
+    muscleGroup: 'Quadríceps e sistema cardiovascular',
+    equipment: 'Bicicleta ergométrica',
+    description: 'Atividade cardiovascular de baixo impacto realizada em bicicleta ergométrica.',
+    instructions: 'Ajuste o banco para manter uma leve flexão do joelho no ponto mais baixo da pedalada. Mantenha ritmo e resistência adequados ao seu condicionamento.',
+  },
+  {
+    id: 'builtin_dumbbell_lunge',
+    name: 'Afundo com halter',
+    muscleGroup: 'Quadríceps e glúteos',
+    equipment: 'Halteres',
+    description: 'Exercício unilateral para fortalecer pernas e glúteos.',
+    instructions: 'Segure os halteres ao lado do corpo e dê um passo à frente. Flexione os joelhos mantendo o tronco estável e empurre o chão para voltar; alterne os lados.',
+  },
+  {
+    id: 'builtin_sumo_deadlift',
+    name: 'Terra sumô',
+    muscleGroup: 'Glúteos, posteriores e adutores',
+    equipment: 'Barra e anilhas',
+    description: 'Levantamento terra com base ampla, enfatizando glúteos e adutores.',
+    instructions: 'Posicione os pés afastados e as mãos dentro das pernas. Mantenha a coluna neutra, firme o abdômen e estenda quadris e joelhos para levantar a barra; desça com controle.',
+  },
+  {
+    id: 'builtin_leg_extension',
+    name: 'Extensora',
+    muscleGroup: 'Quadríceps',
+    equipment: 'Cadeira extensora',
+    description: 'Exercício isolador de extensão dos joelhos para o quadríceps.',
+    instructions: 'Ajuste o encosto e o rolo da máquina. Estenda os joelhos sem impulsionar o tronco e retorne lentamente.',
+  },
+  {
+    id: 'builtin_calf_raise',
+    name: 'Panturrilha',
+    muscleGroup: 'Panturrilhas',
+    equipment: 'Máquina ou peso corporal',
+    description: 'Elevação dos calcanhares para fortalecer a panturrilha.',
+    instructions: 'Apoie a parte da frente dos pés e deixe os calcanhares livres. Eleve-os o máximo que conseguir e desça controlando o alongamento.',
+  },
+  {
+    id: 'builtin_mobility_upper',
+    name: 'Mobilidade/estabilidade superior',
+    muscleGroup: 'Ombros e parte superior do tronco',
+    equipment: 'Peso corporal ou faixa elástica',
+    description: 'Sequência de movimentos controlados para mobilidade e estabilidade da parte superior do corpo.',
+    instructions: 'Faça movimentos confortáveis de ombros, escápulas e coluna torácica, priorizando controle e amplitude sem dor.',
+  },
+  {
+    id: 'builtin_seated_row_pronated',
+    name: 'Remada sentada pronada',
+    muscleGroup: 'Costas e bíceps',
+    equipment: 'Polia baixa e puxador',
+    description: 'Remada sentada com pegada pronada para fortalecer costas e parte posterior dos ombros.',
+    instructions: 'Sente-se com a coluna neutra e segure o puxador com as palmas voltadas para baixo. Puxe em direção ao abdômen sem balançar o tronco e retorne com controle.',
+    media: '/exercises/exercisesdb/seated-cable-row.mp4',
+    image: '/exercises/exercisesdb/seated-cable-row.mp4',
+    mediaType: 'video/mp4',
+  },
+  {
+    id: 'builtin_cavalinho_row',
+    name: 'Remada cavalinho',
+    muscleGroup: 'Costas e bíceps',
+    equipment: 'Barra e anilha',
+    description: 'Remada inclinada com a barra presa em uma das extremidades.',
+    instructions: 'Com a coluna neutra e o tronco inclinado, segure a barra e puxe em direção ao abdômen. Abaixe lentamente sem perder a postura.',
+  },
+  {
+    id: 'builtin_pulldown',
+    name: 'Pulldown',
+    muscleGroup: 'Dorsais',
+    equipment: 'Polia alta e barra',
+    description: 'Extensão dos ombros na polia para trabalhar os dorsais.',
+    instructions: 'Fique de frente para a polia e segure a barra com os braços estendidos. Puxe em direção às coxas mantendo os cotovelos levemente flexionados e retorne devagar.',
+  },
+  {
+    id: 'builtin_simultaneous_curl',
+    name: 'Rosca simultânea',
+    muscleGroup: 'Bíceps',
+    equipment: 'Halteres',
+    description: 'Flexão simultânea dos cotovelos com halteres para trabalhar os bíceps.',
+    instructions: 'Segure um halter em cada mão, mantenha os cotovelos próximos ao corpo e flexione os braços juntos sem balançar o tronco. Desça com controle.',
+  },
+  {
+    id: 'builtin_ez_bar_curl',
+    name: 'Rosca direta barra W',
+    muscleGroup: 'Bíceps e antebraços',
+    equipment: 'Barra W',
+    description: 'Rosca direta com barra W para trabalhar os bíceps com uma pegada confortável.',
+    instructions: 'Segure a barra W com os cotovelos junto ao corpo. Flexione os braços sem balançar o tronco e retorne lentamente.',
+    media: '/exercises/exercisesdb/barbell-biceps-curl.mp4',
+    image: '/exercises/exercisesdb/barbell-biceps-curl.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/barbell-biceps-curl-poster.jpg',
+  },
+  {
+    id: 'builtin_alternating_hammer_curl',
+    name: 'Rosca alternada martelo halter',
+    muscleGroup: 'Braquial e bíceps',
+    equipment: 'Halteres',
+    description: 'Flexão alternada dos cotovelos com pegada neutra.',
+    instructions: 'Segure os halteres com as palmas voltadas uma para a outra. Flexione um braço sem girar o punho, abaixe com controle e alterne.',
+  },
+  {
+    id: 'builtin_scott_curl',
+    name: 'Rosca Scott',
+    muscleGroup: 'Bíceps',
+    equipment: 'Banco Scott e barra ou halteres',
+    description: 'Rosca com os braços apoiados para reduzir o impulso e isolar os bíceps.',
+    instructions: 'Apoie os braços no banco Scott e segure a barra ou os halteres. Flexione os cotovelos sem tirar os braços do apoio e desça lentamente.',
+  },
+  {
+    id: 'builtin_hip_thrust',
+    name: 'Elevação pélvica',
+    muscleGroup: 'Glúteo máximo',
+    equipment: 'Banco e barra ou peso corporal',
+    description: 'Extensão do quadril para fortalecer principalmente os glúteos.',
+    instructions: 'Apoie a parte superior das costas no banco e mantenha os pés firmes. Eleve o quadril contraindo os glúteos, sem arquear a lombar, e desça com controle.',
+  },
+  {
+    id: 'builtin_glute_max',
+    name: 'Glúteo máximo',
+    muscleGroup: 'Glúteo máximo',
+    equipment: 'Polia ou máquina',
+    description: 'Extensão do quadril com foco no glúteo máximo.',
+    instructions: 'Mantenha o tronco estável e estenda o quadril contra a resistência, contraindo o glúteo. Retorne devagar sem girar a pelve.',
+  },
+  {
+    id: 'builtin_lying_leg_curl',
+    name: 'Cadeira flexora',
+    muscleGroup: 'Posteriores da coxa',
+    equipment: 'Cadeira flexora',
+    description: 'Flexão dos joelhos na máquina para fortalecer os posteriores da coxa.',
+    instructions: 'Ajuste os rolos e mantenha o quadril apoiado. Flexione os joelhos contraindo os posteriores e retorne lentamente.',
+  },
+  {
+    id: 'builtin_standing_leg_curl',
+    name: 'Flexão em pé',
+    muscleGroup: 'Posteriores da coxa',
+    equipment: 'Cadeira flexora em pé ou polia',
+    description: 'Flexão unilateral do joelho para trabalhar os posteriores da coxa.',
+    instructions: 'Mantenha o tronco estável e flexione um joelho aproximando o calcanhar dos glúteos. Retorne lentamente e troque de perna.',
+  },
+  {
+    id: 'builtin_leg_press_calf',
+    name: 'Panturrilha leg 45°',
+    muscleGroup: 'Panturrilhas',
+    equipment: 'Leg press 45°',
+    description: 'Elevação dos calcanhares no leg press para trabalhar as panturrilhas.',
+    instructions: 'Posicione a ponta dos pés na plataforma com os joelhos levemente flexionados. Desça os calcanhares e depois eleve-os sem travar os joelhos.',
+  },
+  {
+    id: 'builtin_stiff',
+    name: 'Stiff',
+    muscleGroup: 'Posteriores da coxa e glúteos',
+    equipment: 'Barra ou halteres',
+    description: 'Movimento de dobradiça do quadril para fortalecer a cadeia posterior.',
+    instructions: 'Segure a carga à frente das coxas, mantenha os joelhos levemente flexionados e a coluna neutra. Leve o quadril para trás até alongar os posteriores e retorne contraindo os glúteos.',
+  },
+  {
+    id: 'builtin_diagonal_shoulder_raise',
+    name: 'Elevação de ombro diagonal',
+    muscleGroup: 'Deltoides',
+    equipment: 'Halter ou polia',
+    description: 'Elevação do braço em plano diagonal para trabalhar os ombros com controle.',
+    instructions: 'Mantenha o tronco estável e o cotovelo levemente flexionado. Eleve o braço em diagonal até uma amplitude confortável e desça devagar.',
+  },
+  {
+    id: 'builtin_barbell_shoulder_press',
+    name: 'Desenvolvimento barra',
+    muscleGroup: 'Ombros e tríceps',
+    equipment: 'Barra e suporte',
+    description: 'Desenvolvimento vertical com barra para fortalecer ombros e tríceps.',
+    instructions: 'Segure a barra na altura dos ombros com o tronco firme. Empurre-a acima da cabeça sem arquear a lombar e retorne com controle.',
+  },
+  {
+    id: 'builtin_arnold_press',
+    name: 'Desenvolvimento Arnold',
+    muscleGroup: 'Ombros e tríceps',
+    equipment: 'Halteres',
+    description: 'Desenvolvimento com rotação dos antebraços para trabalhar os ombros.',
+    instructions: 'Comece com os halteres à frente dos ombros e as palmas voltadas para você. Gire as mãos enquanto empurra para cima e reverta o movimento ao descer.',
+    media: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
+    image: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
+    mediaType: 'video/mp4',
+    poster: '/exercises/exercisesdb/dumbbell-shoulder-press-poster.jpg',
+  },
+  {
+    id: 'builtin_dumbbell_upright_row',
+    name: 'Remada vertical halteres',
+    muscleGroup: 'Ombros e trapézio',
+    equipment: 'Halteres',
+    description: 'Puxada vertical com halteres para trabalhar deltoides e trapézio.',
+    instructions: 'Segure os halteres à frente das coxas e puxe-os para cima conduzindo com os cotovelos, sem ultrapassar uma amplitude confortável. Desça devagar.',
+  },
+  {
+    id: 'builtin_cable_trap_raise',
+    name: 'Trapézio polia',
+    muscleGroup: 'Trapézio',
+    equipment: 'Polia baixa',
+    description: 'Encolhimento dos ombros contra a resistência da polia.',
+    instructions: 'Segure o puxador com os braços estendidos. Eleve os ombros em direção às orelhas sem girá-los e retorne lentamente.',
+  },
+];
+
+const seedExercises = (database) => new Promise((resolve, reject) => {
+  const transaction = database.transaction(['exercises'], 'readwrite');
+  const exerciseStore = transaction.objectStore('exercises');
+  const request = exerciseStore.getAll();
+
+  request.onsuccess = () => {
+    const existingById = new Map(request.result.map(exercise => [exercise.id, exercise]));
+    const existingNames = new Set(request.result.map(exercise => (
+      typeof exercise.name === 'string' ? exercise.name.trim().toLocaleLowerCase() : ''
+    )));
+
+    [...DEFAULT_EXERCISES, ...repDbExercises].forEach(exercise => {
+      const existing = existingById.get(exercise.id);
+      if (existing?.source === 'RepDB') {
+        exerciseStore.put({
+          ...existing,
+          media: exercise.media,
+          image: exercise.image,
+          poster: exercise.poster,
+          mediaType: exercise.mediaType,
+          repCountSlug: exercise.repCountSlug,
+        });
+      } else if (!existing && !existingNames.has(exercise.name.trim().toLocaleLowerCase())) {
+        exerciseStore.put(exercise);
+        existingNames.add(exercise.name.trim().toLocaleLowerCase());
+      } else if (existing && exercise.media && (
+        !existing.media
+        || existing.media.includes('/repdb/')
+        || (existing.media === exercise.media && !existing.poster && exercise.poster)
+      )) {
+        exerciseStore.put({
+          ...existing,
+          media: !existing.media || existing.media.includes('/repdb/') ? exercise.media : existing.media,
+          image: !existing.image || existing.image.includes('/repdb/') ? exercise.image : existing.image,
+          poster: exercise.poster || existing.poster,
+          mediaType: exercise.mediaType || existing.mediaType,
+        });
+      }
+    });
+  };
+  request.onerror = () => reject(request.error || new Error('Não foi possível carregar os exercícios.'));
+  transaction.oncomplete = resolve;
+  transaction.onerror = () => reject(transaction.error || new Error('Não foi possível importar os exercícios.'));
+  transaction.onabort = () => reject(transaction.error || new Error('A importação dos exercícios foi cancelada.'));
+});
 
 let db = null;
+let dbPromise = null;
 
 export const initDB = () => {
-  return new Promise((resolve, reject) => {
+  if (db) return Promise.resolve(db);
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      dbPromise = null;
+      reject(new Error('IndexedDB não está disponível neste navegador.'));
+      return;
+    }
+
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error || new Error('Não foi possível abrir o banco de dados.'));
+    };
+
+    request.onsuccess = async () => {
       db = request.result;
-      resolve(db);
+      db.onversionchange = () => {
+        db.close();
+        db = null;
+        dbPromise = null;
+      };
+      try {
+        await seedExercises(db);
+        resolve(db);
+      } catch (error) {
+        db.close();
+        db = null;
+        dbPromise = null;
+        reject(error);
+      }
     };
 
     request.onupgradeneeded = (event) => {
-      const db = event.target.result;
+      const database = event.target.result;
 
-      // Workouts store
-      if (!db.objectStoreNames.contains('workouts')) {
-        const workoutStore = db.createObjectStore('workouts', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('workouts')) {
+        const workoutStore = database.createObjectStore('workouts', { keyPath: 'id' });
         workoutStore.createIndex('date', 'date', { unique: false });
       }
 
-      // Routines store
-      if (!db.objectStoreNames.contains('routines')) {
-        const routineStore = db.createObjectStore('routines', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('routines')) {
+        const routineStore = database.createObjectStore('routines', { keyPath: 'id' });
         routineStore.createIndex('folderId', 'folderId', { unique: false });
       }
 
-      // Exercises store
-      if (!db.objectStoreNames.contains('exercises')) {
-        db.createObjectStore('exercises', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('exercises')) {
+        database.createObjectStore('exercises', { keyPath: 'id' });
       }
 
-      // Folders store
-      if (!db.objectStoreNames.contains('folders')) {
-        db.createObjectStore('folders', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('folders')) {
+        database.createObjectStore('folders', { keyPath: 'id' });
       }
 
-      // Measurements store
-      if (!db.objectStoreNames.contains('measurements')) {
-        const measurementStore = db.createObjectStore('measurements', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('measurements')) {
+        const measurementStore = database.createObjectStore('measurements', { keyPath: 'id' });
         measurementStore.createIndex('date', 'date', { unique: false });
       }
 
-      // User profile store
-      if (!db.objectStoreNames.contains('userProfile')) {
-        db.createObjectStore('userProfile', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('userProfile')) {
+        database.createObjectStore('userProfile', { keyPath: 'id' });
       }
+
+      const exerciseStore = event.target.transaction.objectStore('exercises');
+      const existingExercises = exerciseStore.getAll();
+      existingExercises.onsuccess = () => {
+        const existingNames = new Set(
+          existingExercises.result.map(exercise => (
+            typeof exercise.name === 'string' ? exercise.name.trim().toLocaleLowerCase() : ''
+          ))
+        );
+        DEFAULT_EXERCISES
+          .filter(exercise => !existingNames.has(exercise.name.toLocaleLowerCase()))
+          .forEach(exercise => exerciseStore.put(exercise));
+      };
     };
   });
+
+  return dbPromise;
 };
 
-// Generic CRUD operations
-export const addItem = (storeName, item) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readwrite');
-    const store = transaction.objectStore(storeName);
-    const request = store.add(item);
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+const getDatabase = () => {
+  if (!db) {
+    throw new Error('O banco de dados ainda não foi inicializado.');
+  }
+  return db;
 };
 
-export const getItem = (storeName, id) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readonly');
-    const store = transaction.objectStore(storeName);
-    const request = store.get(id);
+const transactionResult = (transaction, getResult) => new Promise((resolve, reject) => {
+  transaction.oncomplete = () => resolve(getResult());
+  transaction.onerror = () => reject(transaction.error || new Error('Falha na transação do banco de dados.'));
+  transaction.onabort = () => reject(transaction.error || new Error('A transação do banco de dados foi cancelada.'));
+});
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
+const runRequest = (storeName, mode, requestFactory) => new Promise((resolve, reject) => {
+  let request;
+  let result;
 
-export const getAllItems = (storeName) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readonly');
-    const store = transaction.objectStore(storeName);
-    const request = store.getAll();
+  try {
+    const transaction = getDatabase().transaction([storeName], mode);
+    request = requestFactory(transaction.objectStore(storeName));
+    request.onsuccess = () => {
+      result = request.result;
+    };
+    request.onerror = () => reject(request.error || new Error('Falha ao acessar o banco de dados.'));
+    transaction.oncomplete = () => resolve(result);
+    transaction.onerror = () => reject(transaction.error || new Error('Falha na transação do banco de dados.'));
+    transaction.onabort = () => reject(transaction.error || new Error('A transação do banco de dados foi cancelada.'));
+  } catch (error) {
+    reject(error);
+  }
+});
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
+export const addItem = (storeName, item) =>
+  runRequest(storeName, 'readwrite', store => store.add(item));
 
-export const updateItem = (storeName, item) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readwrite');
-    const store = transaction.objectStore(storeName);
-    const request = store.put(item);
+export const getItem = (storeName, id) =>
+  runRequest(storeName, 'readonly', store => store.get(id));
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
+export const getAllItems = (storeName) =>
+  runRequest(storeName, 'readonly', store => store.getAll());
 
-export const deleteItem = (storeName, id) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readwrite');
-    const store = transaction.objectStore(storeName);
-    const request = store.delete(id);
+export const updateItem = (storeName, item) =>
+  runRequest(storeName, 'readwrite', store => store.put(item));
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
+export const deleteItem = (storeName, id) =>
+  runRequest(storeName, 'readwrite', store => store.delete(id));
 
-// Export all data for backup
 export const exportAllData = async () => {
-  const data = {
-    workouts: await getAllItems('workouts'),
-    routines: await getAllItems('routines'),
-    exercises: await getAllItems('exercises'),
-    folders: await getAllItems('folders'),
-    measurements: await getAllItems('measurements'),
-    userProfile: await getAllItems('userProfile'),
-  };
+  const data = {};
+  await Promise.all(STORE_NAMES.map(async (storeName) => {
+    data[storeName] = await getAllItems(storeName);
+  }));
   return data;
 };
 
-// Import data from backup
 export const importAllData = async (data) => {
-  const stores = ['workouts', 'routines', 'exercises', 'folders', 'measurements', 'userProfile'];
-  
-  for (const storeName of stores) {
-    if (data[storeName]) {
-      for (const item of data[storeName]) {
-        await updateItem(storeName, item);
-      }
-    }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('O arquivo de backup não contém um objeto válido.');
   }
+
+  const storesToImport = STORE_NAMES.filter(storeName =>
+    Object.prototype.hasOwnProperty.call(data, storeName)
+  );
+
+  if (storesToImport.length === 0) {
+    throw new Error('O arquivo não contém dados reconhecidos do Dreamer.');
+  }
+
+  storesToImport.forEach((storeName) => {
+    if (!Array.isArray(data[storeName])) {
+      throw new Error(`A lista "${storeName}" do backup é inválida.`);
+    }
+    data[storeName].forEach((item) => {
+      if (!item || typeof item !== 'object' || item.id === undefined || item.id === null) {
+        throw new Error(`Há um registro inválido na lista "${storeName}".`);
+      }
+    });
+  });
+
+  const transaction = getDatabase().transaction(storesToImport, 'readwrite');
+  storesToImport.forEach((storeName) => {
+    const store = transaction.objectStore(storeName);
+    data[storeName].forEach(item => store.put(item));
+  });
+  await transactionResult(transaction, () => undefined);
 };
 
-// Clear all data
 export const clearAllData = async () => {
-  const stores = ['workouts', 'routines', 'exercises', 'folders', 'measurements', 'userProfile'];
-  
-  for (const storeName of stores) {
-    const transaction = db.transaction([storeName], 'readwrite');
-    const store = transaction.objectStore(storeName);
-    await store.clear();
-  }
+  const transaction = getDatabase().transaction(STORE_NAMES, 'readwrite');
+  STORE_NAMES.forEach(storeName => transaction.objectStore(storeName).clear());
+  await transactionResult(transaction, () => undefined);
 };

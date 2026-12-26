@@ -28,7 +28,7 @@ Um Progressive Web App (PWA) completo e funcional para gerenciamento de treinos,
 - **Início Rápido**: Comece um treino vazio rapidamente
 - **Gerenciamento de Rotinas**: Crie, edite e organize rotinas
 - **Pastas**: Organize rotinas em categorias personalizadas
-- **Biblioteca de Exercícios**: Catálogo completo com imagens
+- **Biblioteca de Exercícios**: Exercícios comuns para começar e cadastro personalizado com grupo muscular, equipamento, instruções e mídia local
 
 #### 3️⃣ Tela Perfil
 - Informações do usuário (peso, altura, idade)
@@ -67,8 +67,8 @@ Volume = Σ (peso × repetições) para cada série completada
 ## 🏗️ Arquitetura Técnica
 
 ### Frontend
-- **React 19**: Framework principal
-- **React Router**: Navegação entre páginas
+- **React 18**: Framework principal
+- **React Router 7**: Navegação entre páginas
 - **TailwindCSS**: Estilização moderna
 - **Shadcn/UI**: Componentes reutilizáveis
 - **Recharts**: Gráficos de progresso
@@ -186,6 +186,7 @@ Todas as funcionalidades funcionam 100% offline após a primeira visita.
 ### Persistência de Dados
 - Todos os dados são salvos automaticamente
 - Não há necessidade de conexão com servidor
+- Exercícios, imagens, GIFs e vídeos de até 10 MB ficam armazenados localmente
 - Backup manual disponível via JSON
 
 ### Performance

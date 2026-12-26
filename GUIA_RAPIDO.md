@@ -80,6 +80,7 @@ Durante o treino:
 - O cronômetro inicia automaticamente
 - Use **⏸** para pausar ou **▶** para continuar
 - Receba notificação quando o tempo acabar
+- Ative **Notificações de descanso** em **Perfil → Configurações** para receber o aviso fora do app
 
 ### Backup de Dados
 1. Aba **Perfil** → Ícone de **engrenagem** (Configurações)

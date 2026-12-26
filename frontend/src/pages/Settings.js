@@ -1,19 +1,78 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Upload, Trash2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Download, Upload, Trash2, ExternalLink, Dumbbell, ChevronRight, CalendarDays, Timer, Bell } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { exportAllData, importAllData, clearAllData } from '../utils/db';
-import { useApp } from '../contexts/AppContext';
+import { exportAllData, importAllData, clearAllData, updateItem } from '../utils/db';
+import { DEFAULT_USER_PREFERENCES, useApp } from '../contexts/AppContext';
 import { toast } from 'sonner';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Switch } from '../components/ui/switch';
+import RestDurationPicker from '../components/RestDurationPicker';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 const Settings = () => {
   const [showAbout, setShowAbout] = useState(false);
   const navigate = useNavigate();
-  const { refreshData } = useApp();
+  const { refreshData, userProfile, setUserProfile } = useApp();
+  const [preferences, setPreferences] = useState(DEFAULT_USER_PREFERENCES);
+
+  useEffect(() => {
+    setPreferences({
+      ...DEFAULT_USER_PREFERENCES,
+      ...(userProfile?.preferences || {}),
+    });
+  }, [userProfile]);
+
+  const savePreferences = async (changes) => {
+    const updatedPreferences = { ...preferences, ...changes };
+    const updatedProfile = {
+      ...userProfile,
+      id: userProfile?.id || 'main',
+      preferences: updatedPreferences,
+    };
+    try {
+      await updateItem('userProfile', updatedProfile);
+      setPreferences(updatedPreferences);
+      setUserProfile(updatedProfile);
+    } catch (error) {
+      console.error('Error saving preferences:', error);
+      toast.error('Não foi possível salvar essa preferência');
+    }
+  };
+
+  const setNotificationsEnabled = async (enabled) => {
+    const isNative = Capacitor.isNativePlatform();
+    if (enabled && !isNative && typeof Notification === 'undefined') {
+      toast.error('Notificações não são compatíveis com este navegador');
+      return;
+    }
+    try {
+      if (enabled && isNative) {
+        let { display } = await LocalNotifications.checkPermissions();
+        if (display !== 'granted') {
+          ({ display } = await LocalNotifications.requestPermissions());
+        }
+        if (display !== 'granted') {
+          toast.error('Permita notificações nas configurações do dispositivo para ativar esse recurso');
+          return;
+        }
+      } else if (enabled && Notification.permission !== 'granted') {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          toast.error('Permita notificações no navegador para ativar esse recurso');
+          return;
+        }
+      }
+      await savePreferences({ notificationsEnabled: enabled });
+    } catch (error) {
+      console.error('Error requesting notification permission:', error);
+      toast.error('Não foi possível ativar as notificações');
+    }
+  };
 
   const handleExport = async () => {
     try {
@@ -92,6 +151,82 @@ const Settings = () => {
       {/* Content */}
       <div className="max-w-md mx-auto px-4 pt-6">
         <p className="text-gray-400 mb-6">Gerencie seus dados</p>
+
+        <button
+          type="button"
+          onClick={() => navigate('/exercicios', { state: { manageLibrary: true } })}
+          className="mb-8 flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-gradient-to-r from-[#171b25] to-[#14171e] p-4 text-left transition hover:border-blue-500/30"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
+            <Dumbbell size={21} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Biblioteca de exercícios</span>
+            <span className="mt-0.5 block text-sm text-gray-500">Criar e editar seus exercícios</span>
+          </span>
+          <ChevronRight size={18} className="text-gray-500" />
+        </button>
+
+        <section className="mb-8">
+          <h2 className="mb-3 text-lg font-semibold">Preferências do treino</h2>
+          <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#121419]">
+            <div className="flex items-center gap-3 border-b border-white/[0.06] p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-300">
+                <CalendarDays size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="first-day-of-week" className="block text-sm font-semibold">Primeiro dia da semana</label>
+                <p className="mt-0.5 text-xs text-gray-500">Usado para organizar os resumos semanais</p>
+              </div>
+              <select
+                id="first-day-of-week"
+                value={preferences.firstDayOfWeek}
+                onChange={event => savePreferences({ firstDayOfWeek: event.target.value })}
+                className="h-10 max-w-[120px] rounded-xl border border-white/10 bg-[#0d0f13] px-3 text-sm text-white outline-none focus:border-blue-500"
+              >
+                <option value="monday">Segunda</option>
+                <option value="sunday">Domingo</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-3 border-b border-white/[0.06] p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300">
+                <Timer size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">Descanso automático</p>
+                <p className="mt-0.5 text-xs text-gray-500">Aplicado a novos exercícios e rotinas</p>
+              </div>
+              <div className="w-28 shrink-0">
+                <RestDurationPicker
+                  id="default-rest-time"
+                  value={preferences.defaultRestEnabled ? preferences.defaultRestTime : 0}
+                  onChange={value => savePreferences({
+                    defaultRestTime: value,
+                    defaultRestEnabled: value > 0,
+                  })}
+                  ariaLabel="Tempo de descanso automático"
+                  className="h-10"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-300">
+                <Bell size={19} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">Notificações de descanso</p>
+                <p className="mt-0.5 text-xs text-gray-500">Aviso quando o timer terminar</p>
+              </div>
+              <Switch
+                checked={preferences.notificationsEnabled}
+                onCheckedChange={setNotificationsEnabled}
+                aria-label="Ativar notificações de descanso"
+              />
+            </div>
+          </div>
+        </section>
 
         {/* Backup & Restore */}
         <div className="mb-8">
@@ -188,6 +323,7 @@ const Settings = () => {
           <DialogContent className="bg-[#1a1a1b] border-gray-800 text-white">
             <DialogHeader>
               <DialogTitle>Sobre o App</DialogTitle>
+              <DialogDescription>Informações sobre o Dreamer e suas funcionalidades.</DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 mt-4">
@@ -197,23 +333,24 @@ const Settings = () => {
                 </div>
 
                 <h2 className="text-2xl font-bold mb-2">Dreamer</h2>
-                <p className="text-gray-400">Versão 1.0.0</p>
+                <p className="text-gray-400">Treinos pessoais, salvos no seu dispositivo</p>
               </div>
 
               <div className="bg-[#0a0a0b] rounded-xl p-4 space-y-2 text-sm">
                 <p className="text-gray-300">
-                  Dreamer - App de controle de treinos de academia com design inspirado no Hevy.
+                  O Dreamer organiza seus treinos, exercícios e evolução física com armazenamento local e funcionamento offline.
                 </p>
 
                 <p className="text-gray-400">Recursos:</p>
 
                 <ul className="text-gray-400 space-y-1 ml-4 list-disc">
                   <li>Criação de rotinas personalizadas</li>
-                  <li>Registro de treinos e séries</li>
+                  <li>Biblioteca de exercícios com instruções e mídia própria</li>
+                  <li>Registro de séries, supersets e descanso ajustável</li>
+                  <li>Treino ativo que continua ao navegar pelo app</li>
                   <li>Histórico e estatísticas</li>
                   <li>Medições corporais completas</li>
-                  <li>Backup e restauração</li>
-                  <li>Funcionamento offline</li>
+                  <li>Backup, restauração e funcionamento offline</li>
                 </ul>
               </div>
 
@@ -221,7 +358,7 @@ const Settings = () => {
                 <p className="text-gray-400 text-sm mb-2">Desenvolvido por</p>
 
                 <a
-                  href="https://linktr.ee/technoserp"
+                  href="https://technoserp.pages.dev"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 text-blue-500 font-semibold text-lg hover:text-blue-400 transition-colors"

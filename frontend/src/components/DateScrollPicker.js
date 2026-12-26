@@ -1,108 +1,33 @@
-import React, { useState } from 'react';
-import NumberScrollPicker from './NumberScrollPicker';
-import { Button } from './ui/button';
+import React from 'react';
+import { CalendarDays } from 'lucide-react';
 
-const DateScrollPicker = ({ value, onChange, label = 'Data' }) => {
+const toInputDate = (value) => {
   const date = value ? new Date(value) : new Date();
-  
-  const [day, setDay] = useState(date.getDate());
-  const [month, setMonth] = useState(date.getMonth() + 1);
-  const [year, setYear] = useState(date.getFullYear());
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
-  const months = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-  ];
-
-  const getDaysInMonth = (month, year) => {
-    return new Date(year, month, 0).getDate();
-  };
-
-  const handleDayChange = (newDay) => {
-    const maxDays = getDaysInMonth(month, year);
-    const validDay = Math.min(newDay, maxDays);
-    setDay(validDay);
-    updateDate(validDay, month, year);
-  };
-
-  const handleMonthChange = (newMonth) => {
-    setMonth(newMonth);
-    const maxDays = getDaysInMonth(newMonth, year);
-    const validDay = Math.min(day, maxDays);
-    setDay(validDay);
-    updateDate(validDay, newMonth, year);
-  };
-
-  const handleYearChange = (newYear) => {
-    setYear(newYear);
-    updateDate(day, month, newYear);
-  };
-
-  const updateDate = (d, m, y) => {
-    const newDate = new Date(y, m - 1, d);
-    onChange(newDate);
-  };
-
-  const currentYear = new Date().getFullYear();
-  const maxDays = getDaysInMonth(month, year);
+const DateScrollPicker = ({ value, onChange, label = 'Data', disabled = false }) => {
+  const today = toInputDate(new Date());
 
   return (
-    <div>
-      <label className="block text-sm font-medium mb-3">{label}</label>
-      <div className="bg-[#1a1a1b] rounded-2xl p-6 border border-gray-800">
-        <div className="grid grid-cols-3 gap-4">
-          <NumberScrollPicker
-            value={day}
-            onChange={handleDayChange}
-            min={1}
-            max={maxDays}
-            label="Dia"
-          />
-          
-          <div className="flex flex-col items-center">
-            <label className="text-xs text-gray-400 mb-2">Mês</label>
-            <div className="flex flex-col items-center">
-              <Button
-                onClick={() => handleMonthChange(month === 12 ? 1 : month + 1)}
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-gray-400 hover:text-white"
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                  <path d="M5 12L10 7L15 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </Button>
-              
-              <div className="text-lg font-bold my-1 px-2 py-2 text-center min-w-[100px]">
-                {months[month - 1].substring(0, 3)}
-              </div>
-              
-              <Button
-                onClick={() => handleMonthChange(month === 1 ? 12 : month - 1)}
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-gray-400 hover:text-white"
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 8L10 13L5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </Button>
-            </div>
-          </div>
-          
-          <NumberScrollPicker
-            value={year}
-            onChange={handleYearChange}
-            min={1900}
-            max={currentYear}
-            label="Ano"
-          />
-        </div>
-        
-        <div className="mt-4 pt-4 border-t border-gray-800 text-center text-sm text-gray-400">
-          Toque nos números para digitar diretamente
-        </div>
-      </div>
+    <div className="flex items-center justify-between gap-3">
+      <label className="flex min-w-0 items-center gap-2 text-sm font-medium text-gray-300">
+        <CalendarDays size={17} className="shrink-0 text-blue-400" />
+        <span className="truncate">{label}</span>
+      </label>
+      <input
+        type="date"
+        value={toInputDate(value)}
+        max={today}
+        disabled={disabled}
+        onChange={event => {
+          if (event.target.value) onChange(new Date(`${event.target.value}T12:00:00`));
+        }}
+        aria-label={label}
+        className="h-10 min-w-0 rounded-xl border border-white/10 bg-[#0d0f13] px-3 text-sm text-white outline-none focus:border-blue-500 disabled:cursor-default disabled:opacity-80 [color-scheme:dark]"
+      />
     </div>
   );
 };

@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { useNavigate } from 'react-router-dom';
-import { Play, Plus, Folder, ChevronRight, Edit2, Trash2 } from 'lucide-react';
+import { Play, Plus, Folder, FolderPlus, ChevronRight, Edit2, Trash2, Dumbbell } from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import { Button } from '../components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { addItem, deleteItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
 
 const Treino = () => {
-  const { routines, folders, refreshData } = useApp();
+  const { routines, folders, refreshData, setRoutineDraft } = useApp();
   const navigate = useNavigate();
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [showFolderDialog, setShowFolderDialog] = useState(false);
@@ -84,54 +84,72 @@ const Treino = () => {
 
   return (
     <div className="min-h-screen bg-[#0a0a0b] text-white pb-20">
-      <div className="max-w-md mx-auto px-4 pt-8">
+      <div className="max-w-md mx-auto px-4 pt-7">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-1" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
+          <h1 className="text-3xl font-bold tracking-tight mb-1" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             Treino
           </h1>
-          <p className="text-gray-400">Comece um treino agora</p>
+          <p className="text-sm text-gray-500">Seu próximo progresso começa hoje</p>
         </div>
 
         {/* Quick Start */}
-        <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-2xl p-6 mb-6">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-xl font-bold mb-1">Início Rápido</h2>
-              <p className="text-blue-100 text-sm">Comece um treino vazio</p>
-            </div>
+        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-blue-500/15 bg-gradient-to-r from-[#172236] to-[#151821] p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300">
+            <Dumbbell size={17} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold">Início rápido</h2>
+            <p className="mt-0.5 text-[11px] text-gray-400">Treino vazio</p>
+          </div>
+          <div>
             <Button
               onClick={startQuickWorkout}
               data-testid="quick-start-button"
-              className="bg-white text-blue-600 hover:bg-gray-100 rounded-full w-14 h-14 p-0"
+              aria-label="Iniciar treino rápido"
+              className="h-9 w-9 rounded-xl bg-blue-500 p-0 text-white hover:bg-blue-400"
             >
-              <Play size={24} fill="currentColor" />
+              <Play size={16} fill="currentColor" />
             </Button>
           </div>
         </div>
 
-        {/* Folders Section */}
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-semibold">Pastas</h2>
+        {/* Routines */}
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-xl font-bold tracking-tight">Rotinas</h2>
             <Button
               onClick={openNewFolder}
               data-testid="create-folder-button"
-              size="sm"
-              className="bg-blue-500 hover:bg-blue-600 rounded-full"
+              size="icon"
+              variant="ghost"
+              aria-label="Criar pasta"
+              title="Criar pasta"
+              className="h-9 w-9 rounded-xl text-gray-400 hover:bg-white/[0.06] hover:text-white"
             >
-              <Plus size={16} className="mr-1" />
-              Nova Pasta
+              <FolderPlus size={19} />
             </Button>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-2">
+          <Button
+            onClick={() => {
+              setRoutineDraft(null);
+              navigate('/rotina/nova');
+            }}
+            data-testid="new-routine-button"
+            className="mb-3 h-11 w-full justify-center rounded-xl bg-blue-500/10 font-semibold text-blue-300 hover:bg-blue-500/15"
+          >
+            <Plus size={17} />
+            Nova rotina
+          </Button>
+
+          {folders.length > 0 && <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
             <button
               onClick={() => setSelectedFolder('all')}
-              className={`px-4 py-2 rounded-full whitespace-nowrap transition-colors ${
+              className={`rounded-full px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                 selectedFolder === 'all'
                   ? 'bg-blue-500 text-white'
-                  : 'bg-[#1a1a1b] text-gray-400 border border-gray-800'
+                  : 'border border-white/[0.07] bg-[#151820] text-gray-400'
               }`}
             >
               Todas
@@ -140,10 +158,10 @@ const Treino = () => {
               <div key={folder.id} className="flex items-center gap-1">
                 <button
                   onClick={() => setSelectedFolder(folder.id)}
-                  className={`px-4 py-2 rounded-full whitespace-nowrap transition-colors ${
+                  className={`rounded-full px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                     selectedFolder === folder.id
                       ? 'bg-blue-500 text-white'
-                      : 'bg-[#1a1a1b] text-gray-400 border border-gray-800'
+                      : 'border border-white/[0.07] bg-[#151820] text-gray-400'
                   }`}
                 >
                   {folder.name}
@@ -166,47 +184,38 @@ const Treino = () => {
                 )}
               </div>
             ))}
-          </div>
-        </div>
+          </div>}
 
-        {/* Routines */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">Rotinas</h2>
-            <Button
-              onClick={() => navigate('/rotina/nova')}
-              data-testid="new-routine-button"
-              className="bg-blue-500 hover:bg-blue-600 rounded-full"
-              size="sm"
-            >
-              <Plus size={16} className="mr-1" />
-              Nova Rotina
-            </Button>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-300">Minhas rotinas</h3>
+            <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs font-semibold tabular-nums text-gray-400">
+              {filteredRoutines.length}
+            </span>
           </div>
 
           {filteredRoutines.length === 0 ? (
-            <div className="bg-[#1a1a1b] rounded-2xl p-8 border border-gray-800 text-center">
-              <Folder size={48} className="mx-auto mb-4 text-gray-600" />
-              <p className="text-gray-400">Nenhuma rotina criada ainda</p>
-              <p className="text-sm text-gray-500 mt-2">Crie sua primeira rotina de treino</p>
+            <div className="rounded-2xl border border-dashed border-white/10 bg-[#13161c] px-5 py-8 text-center">
+              <Folder size={32} className="mx-auto mb-3 text-gray-600" />
+              <p className="text-sm text-gray-400">Nenhuma rotina nesta lista</p>
+              <p className="mt-1 text-xs text-gray-600">Crie uma rotina ou escolha outra pasta</p>
             </div>
           ) : (
             <div className="space-y-3">
               {filteredRoutines.map((routine) => (
                 <div
                   key={routine.id}
-                  className="bg-[#1a1a1b] rounded-2xl p-5 border border-gray-800"
+                  className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#171a21] to-[#121419] p-4"
                 >
-                  <div className="flex justify-between items-start mb-3">
+                  <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <h3 className="text-lg font-semibold mb-1">{routine.name}</h3>
+                      <h3 className="mb-1 font-semibold">{routine.name}</h3>
                       {routine.exercises && routine.exercises.length > 0 && (
                         <>
-                          <p className="text-sm text-gray-400 mb-2">
+                          <p className="mb-2 text-xs text-gray-400">
                             {routine.exercises.slice(0, 3).map(ex => ex.name).join(', ')}
                             {routine.exercises.length > 3 && '...'}
                           </p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-[11px] text-gray-500">
                             {routine.exercises.length} exercícios
                           </p>
                         </>
@@ -214,7 +223,8 @@ const Treino = () => {
                     </div>
                     <button
                       onClick={() => navigate(`/rotina/${routine.id}`)}
-                      className="text-gray-400 hover:text-white"
+                      aria-label={`Editar rotina ${routine.name}`}
+                      className="rounded-lg p-1 text-gray-500 hover:bg-white/[0.06] hover:text-white"
                     >
                       <ChevronRight size={20} />
                     </button>
@@ -223,7 +233,7 @@ const Treino = () => {
                     <Button
                       onClick={() => navigate('/treino/ativo', { state: { routine } })}
                       data-testid={`start-routine-${routine.id}`}
-                      className="flex-1 bg-blue-500 hover:bg-blue-600 rounded-xl"
+                      className="h-10 flex-1 rounded-xl bg-blue-500 hover:bg-blue-400"
                     >
                       <Play size={16} className="mr-2" fill="currentColor" />
                       Iniciar
@@ -243,6 +253,7 @@ const Treino = () => {
         <DialogContent className="bg-[#1a1a1b] border-gray-800">
           <DialogHeader>
             <DialogTitle>{editingFolder ? 'Editar Pasta' : 'Nova Pasta'}</DialogTitle>
+            <DialogDescription>Organize suas rotinas em pastas com um nome fácil de reconhecer.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
