@@ -1,4 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { registerPlugin } from '@capacitor/core';
+
+export const RestSounds = registerPlugin('RestSounds');
 
 export const REST_NOTIFICATION_ID = 8241;
 
@@ -7,7 +10,15 @@ export const REST_NOTIFICATION_CHANNELS = {
   silent: 'rest_timer_silent',
 };
 
-export const ensureRestNotificationChannel = async (soundEnabled) => {
+export const ensureRestNotificationChannel = async (soundEnabled, preferences = {}) => {
+  if (soundEnabled && preferences.restSoundUri && preferences.restSoundChannelId) {
+    await RestSounds.ensureChannel({
+      uri: preferences.restSoundUri,
+      channelId: preferences.restSoundChannelId,
+      name: preferences.restSoundName || 'Som escolhido',
+    });
+    return preferences.restSoundChannelId;
+  }
   const channel = soundEnabled
     ? {
       id: REST_NOTIFICATION_CHANNELS.sound,

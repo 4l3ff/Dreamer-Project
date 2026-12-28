@@ -12,9 +12,13 @@ const RestTimerManager = () => {
   const audioContextRef = useRef(null);
   const completedTimerRef = useRef(null);
   const notificationRequestRef = useRef(0);
+  const notificationQueueRef = useRef(Promise.resolve());
   const isNative = Capacitor.isNativePlatform();
   const notificationsEnabled = userProfile?.preferences?.notificationsEnabled === true;
   const soundEnabled = userProfile?.preferences?.notificationsSoundEnabled !== false;
+  const soundUri = userProfile?.preferences?.restSoundUri;
+  const soundChannelId = userProfile?.preferences?.restSoundChannelId;
+  const soundName = userProfile?.preferences?.restSoundName;
   const restEndsAt = activeWorkout?.restEndsAt;
   const isResting = activeWorkout?.isResting === true;
   const timerKey = restEndsAt ? `${activeWorkout?.id}:${restEndsAt}` : null;
@@ -51,7 +55,11 @@ const RestTimerManager = () => {
         await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
         const platform = Capacitor.getPlatform();
         const channelId = platform === 'android'
-          ? await ensureRestNotificationChannel(soundEnabled)
+          ? await ensureRestNotificationChannel(soundEnabled, {
+            restSoundUri: soundUri,
+            restSoundChannelId: soundChannelId,
+            restSoundName: soundName,
+          })
           : undefined;
         let exactAlarmGranted = false;
         if (platform === 'android') {
@@ -68,6 +76,7 @@ const RestTimerManager = () => {
         await LocalNotifications.schedule({
           notifications: [{
             id: REST_NOTIFICATION_ID,
+            foreground: true,
             title: 'Descanso finalizado',
             body: 'Pronto para a próxima série.',
             ...(channelId ? { channelId } : {}),
@@ -88,9 +97,13 @@ const RestTimerManager = () => {
       }
     };
 
-    syncNotification();
+    // Serialize native operations when a rest duration changes rapidly.
+    notificationQueueRef.current = notificationQueueRef.current.then(() => {
+      if (requestId === notificationRequestRef.current) return syncNotification();
+      return undefined;
+    });
     return undefined;
-  }, [isNative, notificationsEnabled, isResting, restEndsAt, soundEnabled]);
+  }, [isNative, notificationsEnabled, isResting, restEndsAt, soundEnabled, soundUri, soundChannelId, soundName]);
 
   useEffect(() => {
     if (!isResting || !restEndsAt || !timerKey) {
@@ -120,7 +133,7 @@ const RestTimerManager = () => {
         };
       });
 
-      if (location.pathname === '/treino/ativo') return;
+      const onWorkoutScreen = location.pathname === '/treino/ativo';
 
       if (soundEnabled && (!isNative || !notificationsEnabled)) {
         const audioContext = audioContextRef.current;
@@ -150,7 +163,7 @@ const RestTimerManager = () => {
         }
       }
 
-      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      if (!onWorkoutScreen && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
       if (!isNative && notificationsEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         const options = { body: 'Pronto para a próxima série.', icon: '/logo192.png' };
         if ('serviceWorker' in navigator) {
@@ -161,7 +174,7 @@ const RestTimerManager = () => {
           new Notification('Descanso finalizado', options);
         }
       }
-      toast.success('Tempo de descanso finalizado!');
+      if (!onWorkoutScreen) toast.success('Tempo de descanso finalizado!');
     };
 
     checkRestTimer();

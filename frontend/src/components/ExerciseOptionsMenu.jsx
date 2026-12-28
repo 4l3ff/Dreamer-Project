@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeftRight, ListOrdered, MoreVertical, Unlink, Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import {
@@ -15,15 +15,19 @@ const ExerciseOptionsMenu = ({
   onRemoveFromSuperset,
   onRemove,
   hasSuperset,
-}) => (
-  <DropdownMenu>
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+  <DropdownMenu open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild>
       <Button
         type="button"
         variant="ghost"
         size="icon"
+        onPointerDown={event => event.preventDefault()}
+        onClick={() => setOpen(current => !current)}
         aria-label="Mais opções do exercício"
-        className="h-9 w-9 shrink-0 rounded-xl text-gray-400 hover:bg-white/[0.07] hover:text-white"
+        className="h-9 w-9 shrink-0 touch-pan-y rounded-xl text-gray-400 hover:bg-white/[0.07] hover:text-white"
       >
         <MoreVertical size={18} />
       </Button>
@@ -50,6 +54,7 @@ const ExerciseOptionsMenu = ({
       </DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
-);
+  );
+};
 
 export default ExerciseOptionsMenu;

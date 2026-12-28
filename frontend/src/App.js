@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AppProvider, useApp } from './contexts/AppContext';
@@ -25,6 +25,7 @@ import FolderManagement from './pages/FolderManagement';
 import WorkoutDetails from './pages/WorkoutDetails';
 import ExerciseDetails from './pages/ExerciseDetails';
 import RestTimerManager from './components/RestTimerManager';
+import WorkoutStatusDot from './components/WorkoutStatusDot';
 
 const ActiveWorkoutMiniPlayer = () => {
   const { activeWorkout, setActiveWorkout } = useApp();
@@ -89,7 +90,7 @@ const ActiveWorkoutMiniPlayer = () => {
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-green-400 shadow-[0_0_10px_rgba(74,222,128,0.65)]" />
+            <WorkoutStatusDot />
             <span className="truncate text-sm font-semibold text-white">{activeWorkout.name || 'Treino em andamento'}</span>
           </span>
           <span className="mt-0.5 flex items-center gap-3 text-[11px] text-gray-400">
@@ -219,18 +220,18 @@ const AppContent = () => {
         </main>
       )}
       <ActiveWorkoutMiniPlayer />
-      <RestTimerManager />
+      {dbReady && <RestTimerManager />}
       <Toaster richColors position="top-center" />
     </div>
   );
 };
 
+const router = createBrowserRouter([{ path: '*', element: <AppContent /> }]);
+
 function App() {
   return (
     <AppProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </AppProvider>
   );
 }

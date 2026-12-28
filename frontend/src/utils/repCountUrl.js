@@ -12,7 +12,6 @@ const REP_COUNT_SLUGS = {
   'desenvolvimento com halteres': 'dumbbell-shoulder-press',
   'rosca direta': 'barbell-biceps-curl',
   'rosca direta com halteres': 'dumbbell-biceps-curl',
-  'coice duplo': 'tricep-kickback',
   'tríceps testa barra': 'overhead-triceps-extension',
   'francês duplo': 'overhead-triceps-extension',
   'coice na polia': 'glute-kickback',
@@ -39,7 +38,8 @@ const REP_COUNT_SLUGS = {
   'cadeira flexora': 'seated-leg-curl',
   'flexão em pé': 'standing-leg-curl',
   'flexora em pé': 'standing-leg-curl',
-  'panturrilha leg 45°': 'standing-calf-raise',
+  'panturrilha leg 45°': 'calf-press',
+  'panturrilha no leg press 45°': 'calf-press',
   'stiff': 'romanian-deadlift',
   'elevação de ombro diagonal': 'front-raise',
   'desenvolvimento barra': 'overhead-press',
@@ -91,6 +91,7 @@ export const getRepCountUrl = (exercise) => {
 };
 
 export const getExerciseReferenceUrl = (exercise) => {
+  if (exercise?.referenceDisabled || exercise?.id === 'builtin_triceps_kickback') return null;
   if (typeof exercise?.customUrl === 'string' && exercise.customUrl.trim()) {
     try {
       const url = new URL(exercise.customUrl);

@@ -55,3 +55,38 @@ button,
 [role="button"] {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
+
+.workout-status-dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.workout-status-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #22c55e99;
+}
+
+.workout-status-halo {
+  position: absolute;
+  inset: 1px;
+  border: 2px solid #4ade80;
+  border-radius: 50%;
+  animation: workout-status-pulse 1.4s ease-out infinite;
+}
+
+@keyframes workout-status-pulse {
+  0% { transform: scale(0.65); opacity: 0.9; }
+  75%, 100% { transform: scale(1.45); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workout-status-halo { animation: none; opacity: 0.45; }
+}

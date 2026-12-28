@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dreamer-v3';
+const CACHE_NAME = 'dreamer-v4';
 const APP_SHELL_URL = new URL('/', self.location.origin).href;
 
 self.addEventListener('install', (event) => {

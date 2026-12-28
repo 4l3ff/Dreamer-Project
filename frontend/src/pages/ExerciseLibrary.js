@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { addItem, deleteItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
 import { createMediaPoster, getExercisePoster } from '../utils/exerciseMedia';
-import { getRepCountUrl } from '../utils/repCountUrl';
+import VideoThumbnail from '../components/VideoThumbnail';
+import { getExerciseReferenceUrl } from '../utils/repCountUrl';
+import { getExerciseSetup } from '../utils/exerciseGuidance';
 
 const ExerciseLibrary = () => {
   const navigate = useNavigate();
@@ -41,6 +43,7 @@ const ExerciseLibrary = () => {
   const [newExerciseSecondaryMuscleGroup, setNewExerciseSecondaryMuscleGroup] = useState('');
   const [newExerciseEquipment, setNewExerciseEquipment] = useState('');
   const [newExerciseDescription, setNewExerciseDescription] = useState('');
+  const [newExerciseSetup, setNewExerciseSetup] = useState('');
   const [newExerciseInstructions, setNewExerciseInstructions] = useState('');
   const [newExerciseLink, setNewExerciseLink] = useState('');
   const [newExerciseMedia, setNewExerciseMedia] = useState(null);
@@ -127,8 +130,10 @@ const ExerciseLibrary = () => {
       secondaryMuscleGroup: newExerciseSecondaryMuscleGroup.trim(),
       equipment: newExerciseEquipment.trim(),
       description: newExerciseDescription.trim(),
+      setup: newExerciseSetup.trim(),
       instructions: newExerciseInstructions.trim(),
       customUrl: customUrl || null,
+      referenceDisabled: editingExercise?.id === 'builtin_triceps_kickback',
       image: newExerciseMediaType.startsWith('image/') ? newExerciseMedia : null,
       media: newExerciseMedia,
       poster: newExercisePoster,
@@ -151,6 +156,7 @@ const ExerciseLibrary = () => {
       setNewExerciseSecondaryMuscleGroup('');
       setNewExerciseEquipment('');
       setNewExerciseDescription('');
+      setNewExerciseSetup('');
       setNewExerciseInstructions('');
       setNewExerciseLink('');
       setNewExerciseMedia(null);
@@ -172,6 +178,7 @@ const ExerciseLibrary = () => {
     setNewExerciseSecondaryMuscleGroup('');
     setNewExerciseEquipment('');
     setNewExerciseDescription('');
+    setNewExerciseSetup('');
     setNewExerciseInstructions('');
     setNewExerciseLink('');
     setNewExerciseMedia(null);
@@ -189,9 +196,10 @@ const ExerciseLibrary = () => {
     setNewExerciseSecondaryMuscleGroup(exercise.secondaryMuscleGroup || '');
     setNewExerciseEquipment(exercise.equipment || '');
     setNewExerciseDescription(exercise.description || '');
+    setNewExerciseSetup(getExerciseSetup(exercise));
     setNewExerciseInstructions(exercise.instructions || '');
     const isCatalogExercise = exercise.id?.startsWith('builtin_') || exercise.id?.startsWith('repdb_');
-    setNewExerciseLink(exercise.customUrl || (isCatalogExercise ? getRepCountUrl(exercise) : ''));
+    setNewExerciseLink(exercise.customUrl || (isCatalogExercise ? getExerciseReferenceUrl(exercise) || '' : ''));
     setNewExerciseMedia(exercise.media || exercise.image || null);
     setNewExerciseMediaType(exercise.mediaType || '');
     setNewExercisePoster(exercise.poster || getExercisePoster(exercise));
@@ -355,7 +363,7 @@ const ExerciseLibrary = () => {
                   {poster || (media && !isVideo) ? (
                     <img src={poster || media} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                   ) : media && isVideo ? (
-                    <video src={media} poster={poster || undefined} muted playsInline preload="auto" controls={false} className="h-12 w-12 shrink-0 rounded-xl bg-black object-cover" />
+                    <VideoThumbnail src={media} className="h-12 w-12 shrink-0 rounded-xl" />
                   ) : (
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-500/10">
                       <Dumbbell size={21} className="text-blue-400" />
@@ -543,12 +551,12 @@ const ExerciseLibrary = () => {
               <h3 className="text-sm font-semibold text-gray-200">Execução e objetivo</h3>
               <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
                 <div>
-                  <label htmlFor="exercise-description" className="mb-1.5 block text-xs font-medium text-gray-300">Para que serve</label>
+                    <label htmlFor="exercise-setup" className="mb-1.5 block text-xs font-medium text-gray-300">Como preparar</label>
                   <Textarea
-                    id="exercise-description"
-                    value={newExerciseDescription}
-                    onChange={event => setNewExerciseDescription(event.target.value)}
-                    placeholder="Descreva os músculos trabalhados e o objetivo."
+                      id="exercise-setup"
+                      value={newExerciseSetup}
+                      onChange={event => setNewExerciseSetup(event.target.value)}
+                      placeholder="Descreva a posição inicial e os ajustes do equipamento."
                     className="min-h-20 resize-y rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
                   />
                 </div>

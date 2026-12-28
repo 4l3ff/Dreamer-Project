@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Dumbbell, ExternalLink, Play } from 'lucide-react';
+import { ArrowLeft, Dumbbell, ExternalLink } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { getItem } from '../utils/db';
 import { getExercisePoster } from '../utils/exerciseMedia';
 import { getExerciseReferenceUrl } from '../utils/repCountUrl';
+import { getExerciseSetup } from '../utils/exerciseGuidance';
 
 const ExerciseDetails = () => {
   const { id } = useParams();
@@ -76,17 +77,20 @@ const ExerciseDetails = () => {
                     className="max-h-[26rem] w-full bg-black object-contain"
                   />
                 ) : (
-                  <img src={media} alt={`Demonstração de ${exercise.name}`} className="max-h-[26rem] w-full bg-black/30 object-contain" />
+                  <picture>
+                    {poster && <source media="(prefers-reduced-motion: reduce)" srcSet={poster} />}
+                    <img src={media} alt={`Demonstração de ${exercise.name}`} className="max-h-[26rem] w-full bg-black/30 object-contain" />
+                  </picture>
                 )
               ) : (
-                <div className="flex h-52 items-center justify-center bg-gradient-to-br from-blue-500/10 via-violet-500/10 to-transparent">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.04] text-blue-300">
-                    {isVideo ? <Play size={32} /> : <Dumbbell size={34} />}
-                  </div>
+                <div className="flex h-40 flex-col items-center justify-center gap-2 bg-white/[0.025] text-gray-500">
+                  <Dumbbell size={26} />
+                  <span className="text-xs">Demonstração ainda não disponível</span>
                 </div>
               )}
               <div className="p-5">
                 <h2 className="text-2xl font-bold tracking-tight">{exercise.name}</h2>
+                {exercise.mediaCaption && <p className="mt-1 text-xs text-gray-400">{exercise.mediaCaption}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {exercise.muscleGroup && (
                     <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-300">
@@ -105,12 +109,10 @@ const ExerciseDetails = () => {
               </div>
             </div>
 
-            {exercise.description && (
-              <section className="rounded-2xl border border-white/[0.06] bg-[#14171e] p-4">
-                <h3 className="mb-2 text-sm font-semibold text-gray-300">Para que serve</h3>
-                <p className="text-sm leading-relaxed text-gray-400">{exercise.description}</p>
-              </section>
-            )}
+            <section className="rounded-2xl border border-white/[0.06] bg-[#14171e] p-4">
+              <h3 className="mb-2 text-sm font-semibold text-gray-300">Como preparar</h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-gray-400">{getExerciseSetup(exercise)}</p>
+            </section>
 
             {exercise.instructions && (
               <section className="rounded-2xl border border-white/[0.06] bg-[#14171e] p-4">
@@ -119,18 +121,18 @@ const ExerciseDetails = () => {
               </section>
             )}
 
-            <div className="flex justify-end">
+            {referenceUrl && <div className="flex justify-end">
               <a
                 href={referenceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-gray-500 transition hover:text-blue-300"
-                aria-label={`Abrir referência do exercício ${exercise.name}`}
+                aria-label={exercise.referenceLabel || `Abrir referência do exercício ${exercise.name}`}
               >
-                Abrir referência do exercício
+                {exercise.referenceLabel || 'Abrir referência do exercício'}
                 <ExternalLink size={13} />
               </a>
-            </div>
+            </div>}
           </>
         )}
       </main>

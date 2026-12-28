@@ -1,9 +1,18 @@
 // IndexedDB configuration for Dreamer PWA
 import repDbExercises from '../repDbExercises';
+import exerciseMediaManifest from '../exerciseMediaManifest.json';
+import { applyCatalogMedia } from './catalogMedia';
+import { fillCatalogMuscles, createMuscleLookup, fillSnapshotMuscles } from './catalogMuscles';
 
 const DB_NAME = 'DreamerDB';
 const DB_VERSION = 2;
 const STORE_NAMES = ['workouts', 'routines', 'exercises', 'folders', 'measurements', 'userProfile'];
+export const isCatalogExercise = exercise => /^(builtin_|repdb_)/.test(String(exercise?.id || ''));
+const HIDDEN_CATALOG_KEY = 'dreamer.hiddenCatalogIds';
+const getHiddenCatalogIds = () => {
+  try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_CATALOG_KEY) || '[]')); }
+  catch { return new Set(); }
+};
 const DEFAULT_EXERCISES = [
   {
     id: 'builtin_supino_reto',
@@ -321,7 +330,7 @@ const DEFAULT_EXERCISES = [
   },
   {
     id: 'builtin_leg_press_calf',
-    name: 'Panturrilha leg 45°',
+      name: 'Panturrilha no leg press 45°',
     muscleGroup: 'Panturrilhas',
     equipment: 'Leg press 45°',
     description: 'Elevação dos calcanhares no leg press para trabalhar as panturrilhas.',
@@ -375,7 +384,91 @@ const DEFAULT_EXERCISES = [
     description: 'Encolhimento dos ombros contra a resistência da polia.',
     instructions: 'Segure o puxador com os braços estendidos. Eleve os ombros em direção às orelhas sem girá-los e retorne lentamente.',
   },
+  {
+    id: 'builtin_band_biceps_curl',
+    name: 'Rosca com faixa elástica',
+    muscleGroup: 'Bíceps',
+    equipment: 'Faixa elástica',
+    description: 'Flexão dos cotovelos contra a resistência da faixa.',
+    instructions: 'Flexione os cotovelos e leve as mãos em direção aos ombros. Mantenha os braços junto ao corpo e retorne devagar, sem deixar a faixa escapar.',
+    customUrl: 'https://www.repcountapp.com/pt-br/exercises/band-biceps-curl',
+  },
+  {
+    id: 'builtin_triceps_kickback_unilateral',
+    name: 'Tríceps coice unilateral com halter',
+    muscleGroup: 'Tríceps',
+    equipment: 'Halter e banco',
+    description: 'Extensão unilateral do cotovelo com apoio no banco.',
+    instructions: 'Mantenha o braço junto ao tronco e estenda o cotovelo levando o halter para trás. Flexione com controle, sem balançar o braço. Repita do outro lado.',
+    customUrl: 'https://www.repcountapp.com/pt-br/exercises/tricep-kickback',
+  },
+  {
+    id: 'builtin_romanian_deadlift',
+    name: 'Levantamento terra romeno',
+    muscleGroup: 'Posteriores da coxa, glúteo máximo',
+    equipment: 'Barra ou halteres',
+    description: 'Dobradiça de quadril com os joelhos levemente flexionados.',
+    instructions: 'Leve o quadril para trás mantendo a carga próxima às pernas e a coluna neutra. Desça até sentir um alongamento confortável nos posteriores e volte estendendo o quadril.',
+  },
+  {
+    id: 'builtin_hammer_curl',
+    name: 'Rosca martelo com halteres',
+    muscleGroup: 'Braquial, braquiorradial',
+    equipment: 'Halteres',
+    description: 'Flexão dos cotovelos com pegada neutra.',
+    instructions: 'Flexione os cotovelos mantendo as palmas voltadas uma para a outra. Suba os halteres sem balançar o tronco e desça devagar.',
+  },
 ];
+
+// Remove only the demonstration files shipped by the previous release.
+export const removeLegacyExerciseMedia = exercise => {
+  if (!exercise || typeof exercise !== 'object') return exercise;
+  const legacyPath = value => typeof value === 'string' && (
+    /^\/exercises\/exercisesdb\/diagram-[a-z-]+(?:-poster)?\.svg$/.test(value)
+    || /^\/exercises\/exercisesdb\/(?:alternating-dumbbell-curl|band-biceps-curl|calf-press)(?:-poster)?\.svg$/.test(value)
+  );
+  const result = { ...exercise };
+  ['media', 'image', 'poster'].forEach(field => {
+    if (legacyPath(result[field])) result[field] = null;
+  });
+  if (result.media === '/exercises/exercisesdb/triceps-coice-com-halteres.gif'
+    && exerciseMediaManifest.builtin_triceps_kickback?.media !== result.media) {
+    result.media = null;
+    result.image = null;
+    result.poster = null;
+  }
+  if (result.media !== exercise.media && !result.media) result.mediaType = null;
+  return Object.keys(result).every(key => result[key] === exercise[key]) ? exercise : result;
+};
+
+const prepareCatalogExercise = (exercise, original) => {
+  let result = fillCatalogMuscles(removeLegacyExerciseMedia(exercise), original);
+  const id = result.id;
+  if (id === 'builtin_ez_bar_curl' && result.media === '/exercises/exercisesdb/barbell-biceps-curl.mp4') {
+    result = { ...result, media: null, image: null, poster: null, mediaType: null };
+  }
+  if (id === 'builtin_triceps_kickback') {
+    result = { ...result, referenceDisabled: true, customUrl: null };
+  }
+  if (id === 'builtin_simultaneous_curl') {
+    result = { ...result, customUrl: 'https://www.repcountapp.com/pt-br/exercises/band-biceps-curl',
+      referenceLabel: 'Referência da variação com faixa elástica' };
+  }
+  if (id === 'builtin_leg_press_calf') {
+    if (result.name === 'Panturrilha leg 45°') result = { ...result, name: 'Panturrilha no leg press 45°' };
+    if (!result.customUrl || result.customUrl === 'https://www.repcountapp.com/exercises/standing-calf-raise') {
+      result = { ...result, customUrl: 'https://www.repcountapp.com/exercises/calf-press' };
+    }
+  }
+  result = applyCatalogMedia(result);
+  if (id === 'builtin_dumbbell_lunge' && result.media?.endsWith('/dumbbell-reverse-lunge.mp4')) {
+    if (result.name === 'Afundo com halter') result = { ...result, name: 'Afundo reverso com halteres' };
+    if (result.instructions === original?.instructions) {
+      result = { ...result, instructions: 'Segure os halteres ao lado do corpo e dê um passo para trás. Flexione os joelhos com o tronco estável e empurre o chão para voltar. Alterne os lados.' };
+    }
+  }
+  return Object.keys(result).every(key => result[key] === exercise[key]) ? exercise : result;
+};
 
 const CATALOG_FIELD_CORRECTIONS = {
   builtin_agachamento_livre: {
@@ -465,37 +558,25 @@ const seedExercises = (database) => new Promise((resolve, reject) => {
       typeof exercise.name === 'string' ? exercise.name.trim().toLocaleLowerCase() : ''
     )));
 
-    [...DEFAULT_EXERCISES, ...repDbExercises].forEach(exercise => {
-      const storedExercise = existingById.get(exercise.id);
-      const existing = storedExercise ? applyCatalogCorrections(storedExercise) : null;
-      if (existing && existing !== storedExercise) {
-        exerciseStore.put(existing);
-        existingById.set(exercise.id, existing);
-      }
-      if (existing?.source === 'RepDB') {
-        exerciseStore.put({
-          ...existing,
-          media: exercise.media,
-          image: exercise.image,
-          poster: exercise.poster,
-          mediaType: exercise.mediaType,
-          repCountSlug: exercise.repCountSlug,
-        });
-      } else if (!existing && !existingNames.has(exercise.name.trim().toLocaleLowerCase())) {
-        exerciseStore.put(exercise);
+    const hiddenIds = getHiddenCatalogIds();
+    [...DEFAULT_EXERCISES, ...repDbExercises].filter(exercise => !hiddenIds.has(exercise.id)).forEach(exercise => {
+      const stored = existingById.get(exercise.id);
+      if (stored) {
+        let updated = prepareCatalogExercise(applyCatalogCorrections(stored), exercise);
+        // Earlier releases associated these three RepDB entries with different movements.
+        const previousMedia = {
+          'repdb_bicep-curl': '/exercises/exercisesdb/barbell-biceps-curl.mp4',
+          'repdb_reverse-grip-lat-pulldown': '/exercises/exercisesdb/lat-pulldown.mp4',
+          'repdb_single-arm-tricep-pushdown': '/exercises/exercisesdb/triceps-pushdown.mp4',
+        };
+        if (updated.source === 'RepDB' && (!updated.media || updated.media === previousMedia[exercise.id])) {
+          updated = { ...updated, media: exercise.media, image: exercise.image,
+            poster: exercise.poster, mediaType: exercise.mediaType, repCountSlug: exercise.repCountSlug };
+        }
+        if (updated !== stored) exerciseStore.put(updated);
+      } else if (!existingNames.has(exercise.name.trim().toLocaleLowerCase())) {
+        exerciseStore.put(prepareCatalogExercise(exercise, exercise));
         existingNames.add(exercise.name.trim().toLocaleLowerCase());
-      } else if (existing && exercise.media && (
-        !existing.media
-        || existing.media.includes('/repdb/')
-        || (existing.media === exercise.media && !existing.poster && exercise.poster)
-      )) {
-        exerciseStore.put({
-          ...existing,
-          media: !existing.media || existing.media.includes('/repdb/') ? exercise.media : existing.media,
-          image: !existing.image || existing.image.includes('/repdb/') ? exercise.image : existing.image,
-          poster: exercise.poster || existing.poster,
-          mediaType: exercise.mediaType || existing.mediaType,
-        });
       }
     });
   };
@@ -503,6 +584,29 @@ const seedExercises = (database) => new Promise((resolve, reject) => {
   transaction.oncomplete = resolve;
   transaction.onerror = () => reject(transaction.error || new Error('Não foi possível importar os exercícios.'));
   transaction.onabort = () => reject(transaction.error || new Error('A importação dos exercícios foi cancelada.'));
+});
+
+const updateSavedExerciseMuscles = database => new Promise((resolve, reject) => {
+  const transaction = database.transaction(['exercises', 'routines', 'workouts'], 'readwrite');
+  const request = transaction.objectStore('exercises').getAll();
+  request.onsuccess = () => {
+    const lookup = createMuscleLookup(request.result);
+    ['routines', 'workouts'].forEach(storeName => {
+      const store = transaction.objectStore(storeName);
+      const records = store.getAll();
+      records.onsuccess = () => records.result.forEach(record => {
+        if (!Array.isArray(record.exercises)) return;
+        const exercises = record.exercises.map(exercise =>
+          fillSnapshotMuscles(removeLegacyExerciseMedia(exercise), lookup));
+        if (exercises.some((exercise, index) => exercise !== record.exercises[index])) {
+          store.put({ ...record, exercises });
+        }
+      });
+    });
+  };
+  transaction.oncomplete = resolve;
+  transaction.onerror = () => reject(transaction.error || new Error('Não foi possível atualizar os grupos musculares.'));
+  transaction.onabort = () => reject(transaction.error || new Error('A atualização dos grupos musculares foi cancelada.'));
 });
 
 let db = null;
@@ -535,6 +639,7 @@ export const initDB = () => {
       };
       try {
         await seedExercises(db);
+        await updateSavedExerciseMuscles(db);
         resolve(db);
       } catch (error) {
         db.close();
@@ -583,7 +688,7 @@ export const initDB = () => {
           ))
         );
         DEFAULT_EXERCISES
-          .filter(exercise => !existingNames.has(exercise.name.toLocaleLowerCase()))
+          .filter(exercise => !getHiddenCatalogIds().has(exercise.id) && !existingNames.has(exercise.name.toLocaleLowerCase()))
           .forEach(exercise => exerciseStore.put(exercise));
       };
     };
@@ -677,10 +782,44 @@ export const importAllData = async (data) => {
     data[storeName].forEach(item => store.put(item));
   });
   await transactionResult(transaction, () => undefined);
+  if (data.exercises) {
+    const hidden = getHiddenCatalogIds();
+    data.exercises.forEach(exercise => hidden.delete(exercise.id));
+    localStorage.setItem(HIDDEN_CATALOG_KEY, JSON.stringify([...hidden]));
+  }
+  await seedExercises(getDatabase());
+  await updateSavedExerciseMuscles(getDatabase());
 };
 
 export const clearAllData = async () => {
   const transaction = getDatabase().transaction(STORE_NAMES, 'readwrite');
   STORE_NAMES.forEach(storeName => transaction.objectStore(storeName).clear());
   await transactionResult(transaction, () => undefined);
+};
+
+// Clear selected categories in one IndexedDB transaction. Catalog entries stay
+// intact unless explicitly selected, and are not seeded again on restart.
+export const clearSelectedData = async (selection) => {
+  const stores = new Set();
+  if (selection.workouts) stores.add('workouts');
+  if (selection.routines) { stores.add('routines'); stores.add('folders'); }
+  if (selection.measurements) stores.add('measurements');
+  if (selection.profile) stores.add('userProfile');
+  if (selection.customExercises || selection.catalogExercises) stores.add('exercises');
+  if (!stores.size) return;
+  const transaction = getDatabase().transaction([...stores], 'readwrite');
+  const hidden = getHiddenCatalogIds();
+  if (stores.has('exercises')) {
+    const store = transaction.objectStore('exercises');
+    const request = store.getAll();
+    request.onsuccess = () => request.result.forEach(exercise => {
+      if (isCatalogExercise(exercise) ? selection.catalogExercises : selection.customExercises) {
+        store.delete(exercise.id);
+        if (isCatalogExercise(exercise)) hidden.add(exercise.id);
+      }
+    });
+  }
+  [...stores].filter(name => name !== 'exercises').forEach(name => transaction.objectStore(name).clear());
+  await transactionResult(transaction, () => undefined);
+  if (selection.catalogExercises) localStorage.setItem(HIDDEN_CATALOG_KEY, JSON.stringify([...hidden]));
 };

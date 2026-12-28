@@ -1,5 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { initDB, getAllItems, updateItem } from '../utils/db';
+import { initDB, getAllItems, updateItem, removeLegacyExerciseMedia } from '../utils/db';
+import { createMuscleLookup, fillSnapshotMuscles } from '../utils/catalogMuscles';
+import { applyCatalogMedia } from '../utils/catalogMedia';
 
 const AppContext = createContext();
 const ACTIVE_WORKOUT_STORAGE_KEY = 'dreamer.activeWorkout';
@@ -115,13 +117,24 @@ export const AppProvider = ({ children }) => {
       await updateItem('userProfile', profile);
     }
 
-    const [workoutsData, routinesData, exercisesData, foldersData, measurementsData] = await Promise.all([
+    const [workoutsData, routinesData, storedExercises, foldersData, measurementsData] = await Promise.all([
       getAllItems('workouts'),
       getAllItems('routines'),
       getAllItems('exercises'),
       getAllItems('folders'),
       getAllItems('measurements'),
     ]);
+    const exercisesData = storedExercises.map(applyCatalogMedia);
+
+    const currentWorkout = activeWorkoutRef.current;
+    if (Array.isArray(currentWorkout?.exercises)) {
+      const lookup = createMuscleLookup(exercisesData);
+      const exercises = currentWorkout.exercises.map(exercise =>
+        fillSnapshotMuscles(removeLegacyExerciseMedia(exercise), lookup));
+      if (exercises.some((exercise, index) => exercise !== currentWorkout.exercises[index])) {
+        setActiveWorkout({ ...currentWorkout, exercises });
+      }
+    }
 
     const sortedMeasurements = measurementsData.sort((a, b) => new Date(b.date) - new Date(a.date));
     const latestWeightMeasurement = sortedMeasurements.find(measurement => (

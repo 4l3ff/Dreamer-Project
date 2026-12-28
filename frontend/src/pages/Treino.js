@@ -97,9 +97,12 @@ const Treino = () => {
       <div className="max-w-md mx-auto px-4 pt-7">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-1" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-            Treino
-          </h1>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h1 className="text-3xl font-bold tracking-tight" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>Treino</h1>
+            <span aria-hidden="true" className="whitespace-pre rounded-full border border-blue-400/15 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-200">
+              {'ᕙ(  •̀ ᗜ •́  )ᕗ'}
+            </span>
+          </div>
           <p className="text-sm text-gray-500">Seu próximo progresso começa hoje</p>
         </div>
 

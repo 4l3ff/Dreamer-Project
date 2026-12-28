@@ -8,10 +8,13 @@ import { calculateCalories, calculateVolume } from '../utils/calculations';
 import { toast } from 'sonner';
 import RestDurationDialog from '../components/RestDurationDialog';
 import ExerciseOptionsMenu from '../components/ExerciseOptionsMenu';
+import WorkoutStatusDot from '../components/WorkoutStatusDot';
+import { getPrimaryMuscleGroups } from '../utils/primaryMuscles';
 import ExerciseReorderDialog from '../components/ExerciseReorderDialog';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { getExercisePoster } from '../utils/exerciseMedia';
+import VideoThumbnail from '../components/VideoThumbnail';
 import { REST_NOTIFICATION_ID } from '../utils/restNotifications';
 
 const ActiveWorkout = () => {
@@ -314,6 +317,9 @@ const ActiveWorkout = () => {
     const completedExercises = exercises
       .map(exercise => ({
         name: exercise.name,
+          exerciseId: exercise.exerciseId || exercise.id,
+          muscleGroup: exercise.muscleGroup || '',
+          secondaryMuscleGroup: exercise.secondaryMuscleGroup || '',
         sets: (exercise.sets || []).filter(set => set.completed),
       }))
       .filter(exercise => exercise.sets.length > 0);
@@ -375,13 +381,7 @@ const ActiveWorkout = () => {
     (count, exercise) => count + (exercise.sets || []).length,
     0
   );
-  const muscleGroups = Array.from(new Set(
-    exercises.flatMap(exercise => (
-      typeof exercise.muscleGroup === 'string'
-        ? exercise.muscleGroup.split(/,|·|\/|\se\s/i).map(group => group.trim()).filter(Boolean)
-        : []
-    ))
-  ));
+  const muscleGroups = Array.from(new Set(exercises.flatMap(getPrimaryMuscleGroups)));
   const volume = calculateVolume(exercises);
 
   const formatElapsed = (seconds) => {
@@ -417,7 +417,7 @@ const ActiveWorkout = () => {
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
             />
             <span className="flex h-8 w-8 shrink-0 items-center justify-center" title="Treino em andamento" aria-label="Treino em andamento">
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-400 shadow-[0_0_12px_rgba(74,222,128,0.65)]" />
+              <WorkoutStatusDot />
             </span>
           </div>
 
@@ -513,13 +513,7 @@ const ActiveWorkout = () => {
                     {image ? (
                       <img src={image} alt="" className="h-12 w-12 shrink-0 rounded-xl bg-black/40 object-cover" />
                     ) : isVideo ? (
-                      <video
-                        src={media}
-                        muted
-                        playsInline
-                        preload="auto"
-                        className="h-12 w-12 shrink-0 rounded-xl bg-black/40 object-cover"
-                      />
+                      <VideoThumbnail src={media} className="h-12 w-12 shrink-0 rounded-xl" />
                     ) : (
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/20 to-violet-500/20 text-blue-300">
                         {exercise.mediaType?.startsWith('video/') ? <Play size={19} /> : <Dumbbell size={21} />}

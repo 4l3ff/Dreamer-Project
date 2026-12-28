@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useParams, useLocation, useBlocker } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
 import { ArrowLeft, Plus, Link2, Search, Dumbbell, Clock3, ChevronDown, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -11,6 +11,7 @@ import ExerciseOptionsMenu from '../components/ExerciseOptionsMenu';
 import ExerciseReorderDialog from '../components/ExerciseReorderDialog';
 import RestDurationDialog from '../components/RestDurationDialog';
 import { getExercisePoster } from '../utils/exerciseMedia';
+import VideoThumbnail from '../components/VideoThumbnail';
 
 const formatRoutineRestClock = (seconds) => {
   const normalizedSeconds = Math.max(0, Number(seconds) || 0);
@@ -53,6 +54,23 @@ const NewRoutine = () => {
   const [replacingExerciseIndex, setReplacingExerciseIndex] = useState(null);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [supersets, setSupersets] = useState(initialRoutine.supersets || []);
+  const allowExit = useRef(false);
+  const nameInput = useRef(null);
+  const hasNewDraft = !id && Boolean(name.trim() || folderId !== 'none' || exercises.length || supersets.length);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (allowExit.current || !hasNewDraft || currentLocation.pathname === nextLocation.pathname) return false;
+    return !(nextLocation.pathname === '/exercicios' && nextLocation.state?.fromRoutine);
+  });
+
+  useEffect(() => {
+    if (!hasNewDraft) return undefined;
+    const warnBeforeUnload = event => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasNewDraft]);
   const defaultRestTime = userProfile?.preferences?.defaultRestEnabled
     ? userProfile.preferences.defaultRestTime
     : 0;
@@ -288,6 +306,8 @@ const NewRoutine = () => {
   const saveRoutine = async () => {
     if (!name.trim()) {
       toast.error('Digite um nome para a rotina');
+      if (blocker.state === 'blocked') blocker.reset();
+      nameInput.current?.focus();
       return;
     }
 
@@ -314,8 +334,10 @@ const NewRoutine = () => {
         toast.success('Rotina criada!');
       }
       await refreshData();
+      allowExit.current = true;
       setRoutineDraft(null);
-      navigate('/treino');
+      if (blocker.state === 'blocked') blocker.proceed();
+      else navigate('/treino');
     } catch (error) {
       console.error('Error saving routine:', error);
       toast.error('Erro ao salvar rotina');
@@ -344,7 +366,6 @@ const NewRoutine = () => {
           <div className="flex items-center justify-between">
             <Button
               onClick={() => {
-                setRoutineDraft(null);
                 navigate('/treino');
               }}
               variant="ghost"
@@ -393,6 +414,7 @@ const NewRoutine = () => {
           <div>
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-400">Nome da rotina</label>
             <Input
+              ref={nameInput}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: Push Day, Upper Body"
@@ -458,7 +480,7 @@ const NewRoutine = () => {
                         {poster || (media && !mediaType.startsWith('video/')) ? (
                           <img src={poster || media} alt="" className="mt-0.5 h-12 w-12 shrink-0 rounded-xl bg-black object-cover" />
                         ) : media && mediaType.startsWith('video/') ? (
-                          <video src={media} poster={poster || undefined} muted playsInline preload="auto" controls={false} className="mt-0.5 h-12 w-12 shrink-0 rounded-xl bg-black object-cover" />
+                          <VideoThumbnail src={media} className="mt-0.5 h-12 w-12 shrink-0 rounded-xl" />
                         ) : (
                           <span className="mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300">
                             <Dumbbell size={20} />
@@ -632,7 +654,7 @@ const NewRoutine = () => {
                         {poster || (media && !isVideo) ? (
                           <img src={poster || media} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-black object-cover" />
                         ) : media && isVideo ? (
-                          <video src={media} poster={poster || undefined} muted playsInline preload="auto" controls={false} className="h-14 w-14 shrink-0 rounded-lg bg-black object-cover" />
+                          <VideoThumbnail src={media} className="h-14 w-14 shrink-0 rounded-lg" />
                         ) : (
                           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-300">
                             <Dumbbell size={21} />
@@ -662,6 +684,29 @@ const NewRoutine = () => {
               </>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={blocker.state === 'blocked'} onOpenChange={open => {
+        if (!open && blocker.state === 'blocked') blocker.reset();
+      }}>
+        <DialogContent className="max-w-sm rounded-2xl border-white/10 bg-[#171a21] text-white">
+          <DialogHeader>
+            <DialogTitle>Salvar a nova rotina?</DialogTitle>
+            <DialogDescription className="text-gray-400">
+              Você começou a criar uma rotina. Salve antes de sair para não perder suas alterações.
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={saveRoutine} className="bg-blue-500 hover:bg-blue-600">Salvar rotina</Button>
+          <Button variant="outline" onClick={() => {
+            if (blocker.state !== 'blocked') return;
+            allowExit.current = true;
+            setRoutineDraft(null);
+            blocker.proceed();
+          }} className="text-red-400">Descartar alterações</Button>
+          <Button variant="ghost" onClick={() => blocker.state === 'blocked' && blocker.reset()}>
+            Continuar editando
+          </Button>
         </DialogContent>
       </Dialog>
 

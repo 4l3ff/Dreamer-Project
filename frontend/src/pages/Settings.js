@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, Upload, Trash2, ExternalLink, Dumbbell, ChevronRight, CalendarDays, Timer, Bell, Volume2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { exportAllData, importAllData, clearAllData, updateItem } from '../utils/db';
+import { exportAllData, importAllData, clearSelectedData, updateItem } from '../utils/db';
 import { DEFAULT_USER_PREFERENCES, useApp } from '../contexts/AppContext';
 import { toast } from 'sonner';
 
@@ -11,14 +11,30 @@ import { Info } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Switch } from '../components/ui/switch';
 import RestDurationPicker from '../components/RestDurationPicker';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import appVersion from '../appVersion.json';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { ensureRestNotificationChannel, REST_NOTIFICATION_ID } from '../utils/restNotifications';
+import { ensureRestNotificationChannel, REST_NOTIFICATION_ID, RestSounds } from '../utils/restNotifications';
+
+const BackupDocuments = registerPlugin('BackupDocuments');
+const CLEAR_OPTIONS = [
+  { key: 'workouts', label: 'Treinos registrados e treino em andamento' },
+  { key: 'routines', label: 'Rotinas e pastas' },
+  { key: 'measurements', label: 'Medições corporais' },
+  { key: 'customExercises', label: 'Exercícios criados manualmente' },
+  { key: 'profile', label: 'Perfil e preferências' },
+  { key: 'catalogExercises', label: 'Exercícios padrão do catálogo' },
+];
+const defaultSelection = () => Object.fromEntries(CLEAR_OPTIONS.map(({ key }) => [key, key !== 'catalogExercises']));
 
 const Settings = () => {
   const [showAbout, setShowAbout] = useState(false);
+  const [showClear, setShowClear] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [selection, setSelection] = useState(defaultSelection);
+  const [clearing, setClearing] = useState(false);
   const navigate = useNavigate();
-  const { refreshData, userProfile, setUserProfile, setActiveWorkout } = useApp();
+  const { refreshData, userProfile, setUserProfile, activeWorkout, setActiveWorkout } = useApp();
   const [preferences, setPreferences] = useState(DEFAULT_USER_PREFERENCES);
 
   useEffect(() => {
@@ -73,7 +89,7 @@ const Settings = () => {
             exactAlarmGranted = false;
             console.error('Could not configure Android exact alarms:', error);
           }
-          await ensureRestNotificationChannel(preferences.notificationsSoundEnabled !== false);
+          await ensureRestNotificationChannel(preferences.notificationsSoundEnabled !== false, preferences);
         }
       } else if (enabled && Notification.permission !== 'granted') {
         const permission = await Notification.requestPermission();
@@ -98,7 +114,7 @@ const Settings = () => {
         preferences.notificationsEnabled
         && Capacitor.getPlatform() === 'android'
       ) {
-        await ensureRestNotificationChannel(enabled);
+        await ensureRestNotificationChannel(enabled, preferences);
       }
       await savePreferences({ notificationsSoundEnabled: enabled });
     } catch (error) {
@@ -107,14 +123,53 @@ const Settings = () => {
     }
   };
 
+  const chooseRestSound = async () => {
+    try {
+      const result = await RestSounds.pickSound({ uri: preferences.restSoundUri || '' });
+      if (result.cancelled) return;
+      await savePreferences({
+        restSoundUri: result.uri,
+        restSoundName: result.name,
+        restSoundChannelId: result.channelId,
+        notificationsSoundEnabled: true,
+      });
+      toast.success('Som do descanso atualizado');
+    } catch (error) {
+      console.error('Não foi possível selecionar o som:', error);
+      toast.error('Não foi possível selecionar o som');
+    }
+  };
+
+  const resetRestSound = async () => {
+    try {
+      await ensureRestNotificationChannel(true);
+      await savePreferences({
+        restSoundUri: null,
+        restSoundName: null,
+        restSoundChannelId: null,
+        notificationsSoundEnabled: true,
+      });
+      toast.success('Som do canal padrão selecionado');
+    } catch (error) {
+      toast.error('Não foi possível alterar o som');
+    }
+  };
+
   const handleExport = async () => {
     try {
       const data = await exportAllData();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const content = JSON.stringify({ ...data, activeWorkout }, null, 2);
+      const filename = `dreamer_backup_${new Date().toISOString().split('T')[0]}.json`;
+      if (Capacitor.getPlatform() === 'android') {
+        const result = await BackupDocuments.exportBackup({ content, filename });
+        if (!result.cancelled) toast.success('Backup salvo com sucesso!');
+        return;
+      }
+      const blob = new Blob([content], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `dreamer_backup_${new Date().toISOString().split('T')[0]}.json`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Backup exportado com sucesso!');
@@ -124,7 +179,28 @@ const Settings = () => {
     }
   };
 
-  const handleImport = () => {
+  const restoreBackup = async (content) => {
+    const data = JSON.parse(content);
+    await importAllData(data);
+    if (data.activeWorkout && typeof data.activeWorkout.id === 'string'
+      && typeof data.activeWorkout.startTime === 'string' && Array.isArray(data.activeWorkout.exercises)) {
+      setActiveWorkout(data.activeWorkout);
+    }
+    await refreshData();
+    toast.success('Backup importado com sucesso!');
+  };
+
+  const handleImport = async () => {
+    if (Capacitor.getPlatform() === 'android') {
+      try {
+        const result = await BackupDocuments.importBackup();
+        if (!result.cancelled) await restoreBackup(result.content);
+      } catch (error) {
+        console.error('Error importing data:', error);
+        toast.error('Erro ao importar dados');
+      }
+      return;
+    }
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json';
@@ -132,11 +208,7 @@ const Settings = () => {
       const file = e.target.files[0];
       if (file) {
         try {
-          const text = await file.text();
-          const data = JSON.parse(text);
-          await importAllData(data);
-          await refreshData();
-          toast.success('Backup importado com sucesso!');
+          await restoreBackup(await file.text());
         } catch (error) {
           console.error('Error importing data:', error);
           toast.error('Erro ao importar dados');
@@ -147,26 +219,30 @@ const Settings = () => {
   };
 
   const handleClearData = async () => {
-    if (window.confirm('Tem certeza que deseja limpar todos os dados? Esta ação não pode ser desfeita.')) {
-      try {
-        let notificationError = null;
+    if (clearing || !Object.values(selection).some(Boolean)) return;
+    setClearing(true);
+    try {
+      await clearSelectedData(selection);
+      if (selection.workouts) {
+        setActiveWorkout(null);
         if (Capacitor.isNativePlatform()) {
           try {
             await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
           } catch (error) {
-            notificationError = error;
-            console.error('Não foi possível cancelar a notificação do treino:', error);
+            console.error('Não foi possível cancelar o aviso de descanso:', error);
+            toast.warning('Não foi possível cancelar o aviso de descanso');
           }
         }
-        await clearAllData();
-        setActiveWorkout(null);
-        await refreshData();
-        toast.success('Dados limpos com sucesso!');
-        if (notificationError) toast.error('Os dados foram limpos, mas não foi possível cancelar o aviso de descanso');
-      } catch (error) {
-        console.error('Error clearing data:', error);
-        toast.error('Erro ao limpar dados');
       }
+      await refreshData();
+      setConfirmClear(false);
+      setShowClear(false);
+      toast.success('Dados selecionados removidos');
+    } catch (error) {
+      console.error('Error clearing data:', error);
+      toast.error('Erro ao limpar dados');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -283,6 +359,23 @@ const Settings = () => {
               />
             </div>
             {Capacitor.getPlatform() === 'android' && (
+              <div className="space-y-2 border-t border-white/[0.06] px-4 py-3 pl-[68px]">
+                <p className="truncate text-xs text-gray-400">
+                  Som atual · {preferences.restSoundName || 'Canal padrão do Dreamer'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={chooseRestSound}>
+                    Escolher som
+                  </Button>
+                  {preferences.restSoundUri && (
+                    <Button type="button" variant="ghost" size="sm" onClick={resetRestSound}>
+                      Usar padrão
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+            {Capacitor.getPlatform() === 'android' && (
               <p className="border-t border-white/[0.06] px-4 py-3 text-[11px] leading-relaxed text-gray-500">
                 Permita notificações para recebê-las na tela bloqueada. “Alarmes e lembretes” melhora a pontualidade do aviso.
               </p>
@@ -344,14 +437,14 @@ const Settings = () => {
             <div className="flex items-start gap-3 mb-3">
               <Trash2 size={24} className="text-red-500 mt-1" />
               <div className="flex-1">
-                <h3 className="font-semibold mb-1 text-red-500">Limpar Todos os Dados</h3>
+                <h3 className="font-semibold mb-1 text-red-500">Limpar dados selecionados</h3>
                 <p className="text-sm text-gray-400">
-                  Remove permanentemente todos os treinos, rotinas e medições
+                  Escolha quais dados deseja remover permanentemente
                 </p>
               </div>
             </div>
             <Button
-              onClick={handleClearData}
+              onClick={() => { setSelection(defaultSelection()); setShowClear(true); }}
               variant="destructive"
               className="w-full bg-red-500 hover:bg-red-600"
               data-testid="clear-data-button"
@@ -380,9 +473,54 @@ const Settings = () => {
           </div>
         </div>
 
+        <Dialog open={showClear} onOpenChange={open => { if (!clearing) setShowClear(open); }}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto bg-[#1a1a1b] border-gray-800 text-white">
+            <DialogHeader>
+              <DialogTitle>Limpar dados</DialogTitle>
+              <DialogDescription>Selecione os dados que deseja excluir. Esta ação é permanente.</DialogDescription>
+            </DialogHeader>
+            <label className="flex items-center gap-3 border-b border-white/10 pb-3 font-semibold">
+              <input type="checkbox" className="accent-red-500" checked={Object.values(selection).every(Boolean)}
+                onChange={event => setSelection(Object.fromEntries(CLEAR_OPTIONS.map(({ key }) => [key, event.target.checked])))} />
+              Selecionar tudo
+            </label>
+            <div className="space-y-3">
+              {CLEAR_OPTIONS.map(({ key, label }) => (
+                <label key={key} className="flex items-center gap-3 text-sm">
+                  <input type="checkbox" className="accent-red-500" checked={selection[key]}
+                    onChange={event => setSelection(current => ({ ...current, [key]: event.target.checked }))} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={clearing} onClick={() => setShowClear(false)}>Cancelar</Button>
+              <Button variant="destructive" className="flex-1" disabled={clearing || !Object.values(selection).some(Boolean)}
+                onClick={() => setConfirmClear(true)}>Excluir selecionados</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={confirmClear} onOpenChange={open => { if (!clearing) setConfirmClear(open); }}>
+          <DialogContent className="max-w-sm rounded-2xl border-red-500/20 bg-[#1a1a1b] text-white">
+            <DialogHeader>
+              <DialogTitle>Confirmar exclusão?</DialogTitle>
+              <DialogDescription className="text-gray-400">
+                Todos os dados selecionados serão excluídos permanentemente. Não será possível desfazer esta ação.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={clearing} onClick={() => setConfirmClear(false)}>Cancelar</Button>
+              <Button variant="destructive" className="flex-1" disabled={clearing} onClick={handleClearData}>
+                {clearing ? 'Excluindo...' : 'Excluir permanentemente'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
         {/* About Dialog */}
         <Dialog open={showAbout} onOpenChange={setShowAbout}>
-          <DialogContent className="bg-[#1a1a1b] border-gray-800 text-white">
+          <DialogContent className="max-h-[90vh] overflow-y-auto bg-[#1a1a1b] border-gray-800 text-white">
             <DialogHeader>
               <DialogTitle>Sobre o App</DialogTitle>
               <DialogDescription>Informações sobre o Dreamer e suas funcionalidades.</DialogDescription>
@@ -390,12 +528,11 @@ const Settings = () => {
 
             <div className="space-y-4 mt-4">
               <div className="text-center py-6">
-                <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl mb-4">
-                  <span className="text-3xl font-bold">D</span>
-                </div>
+                  <img src="/dreamerlogo.png" alt="Logo do Dreamer"
+                    className="mx-auto mb-4 h-20 w-20 rounded-2xl object-contain" />
 
                 <h2 className="text-2xl font-bold mb-2">Dreamer</h2>
-                <p className="text-gray-400">Treinos pessoais, salvos no seu dispositivo</p>
+                <p className="text-gray-400">Versão {appVersion.version}</p>
               </div>
 
               <div className="bg-[#0a0a0b] rounded-xl p-4 space-y-2 text-sm">
@@ -427,6 +564,7 @@ const Settings = () => {
                 >
                   TechnoSerp <ExternalLink size={16} className="opacity-80" />
                 </a>
+                <p className="mt-2 text-xs text-gray-500">© 2026 TechnoSerp · Aleff Pontes</p>
 
               </div>
 

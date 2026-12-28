@@ -16,10 +16,45 @@ const PROGRESS_PERIODS = [
   { id: 'all', label: 'Todo o período', days: null },
 ];
 
+const PROGRESS_METRICS = [
+  { id: 'volume', label: 'Volume', unit: 'kg' },
+  { id: 'duration', label: 'Duração', unit: 'min' },
+  { id: 'calories', label: 'Calorias estimadas', unit: 'kcal' },
+  { id: 'sets', label: 'Séries concluídas', unit: 'séries' },
+  { id: 'reps', label: 'Repetições', unit: 'reps' },
+];
+
+const ProgressPoint = ({ cx, cy, index, payload, selectedIndex, onSelect, metric }) => {
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+  const selected = index === selectedIndex;
+  const select = event => {
+    event.stopPropagation();
+    onSelect(index);
+  };
+  return (
+    <g role="button" tabIndex={0}
+      aria-label={`${payload?.date}, ${metric.label} ${payload?.[metric.id]} ${metric.unit}`}
+      onClick={select}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          select(event);
+        }
+      }} className="cursor-pointer">
+      <circle cx={cx} cy={cy} r={13} fill="transparent" />
+      {selected && <circle cx={cx} cy={cy} r={8} fill="#3b82f6" opacity={0.28} />}
+      <circle cx={cx} cy={cy} r={selected ? 4.5 : 3.5} fill="#60a5fa" stroke="#17243b" strokeWidth={1.5} />
+    </g>
+  );
+};
+
 const Profile = () => {
   const { userProfile, workouts, measurements } = useApp();
   const navigate = useNavigate();
   const [selectedPeriod, setSelectedPeriod] = React.useState('month');
+  const [selectedMetric, setSelectedMetric] = React.useState('volume');
+  const [selectedPoint, setSelectedPoint] = React.useState(null);
+  const metric = PROGRESS_METRICS.find(item => item.id === selectedMetric) || PROGRESS_METRICS[0];
 
   const periodWorkouts = useMemo(() => {
     const period = PROGRESS_PERIODS.find(item => item.id === selectedPeriod) || PROGRESS_PERIODS[1];
@@ -57,11 +92,18 @@ const Profile = () => {
   const chartData = useMemo(() => {
     return [...periodWorkouts]
       .sort((a, b) => new Date(a.date) - new Date(b.date))
-      .slice(-12)
-      .map(w => ({
-        date: formatDate(w.date),
-        volume: w.volume,
-      }));
+      .map(w => {
+        const sets = (w.exercises || []).flatMap(exercise => exercise.sets || [])
+          .filter(set => set.completed !== false);
+        return {
+          date: formatDate(w.date),
+          volume: Number(w.volume) || 0,
+          duration: Number(w.duration) || 0,
+          calories: Number(w.calories) || 0,
+          sets: sets.length,
+          reps: sets.reduce((total, set) => total + (Number(set.reps) || 0), 0),
+        };
+      });
   }, [periodWorkouts]);
 
   const age = useMemo(() => {
@@ -163,7 +205,7 @@ const Profile = () => {
           <h3 className="text-lg font-bold">Progresso</h3>
           <select
             value={selectedPeriod}
-            onChange={event => setSelectedPeriod(event.target.value)}
+              onChange={event => { setSelectedPeriod(event.target.value); setSelectedPoint(null); }}
             aria-label="Período do progresso"
             className="h-9 max-w-40 rounded-xl border border-white/10 bg-[#14171e] px-3 text-xs font-medium text-gray-200 outline-none focus:border-blue-500"
           >
@@ -174,23 +216,52 @@ const Profile = () => {
             ))}
           </select>
         </div>
-        {chartData.length > 0 && (
-          <div className="mb-6 rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#121419] p-4">
-            <h3 className="mb-4 font-semibold">Volume no período selecionado</h3>
+        <div className="mb-6 rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#121419] p-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Métrica do gráfico</h3>
+            <select
+              value={selectedMetric}
+              onChange={event => { setSelectedMetric(event.target.value); setSelectedPoint(null); }}
+              aria-label="Métrica do gráfico"
+              className="h-9 max-w-full rounded-xl border border-white/10 bg-[#14171e] px-3 text-xs font-medium text-gray-200 outline-none focus:border-blue-500"
+            >
+              {PROGRESS_METRICS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </div>
+          {chartData.length > 0 ? (
+            <>
             <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={chartData}>
+              <LineChart data={chartData} onClick={state => {
+                const index = Number(state?.activeTooltipIndex);
+                if (state?.activeTooltipIndex != null && Number.isInteger(index) && chartData[index]) setSelectedPoint(index);
+              }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="date" stroke="#666" angle={-35} textAnchor="end" height={60} style={{ fontSize: '10px' }} />
+                <XAxis dataKey="date" stroke="#666" angle={-35} textAnchor="end" height={60}
+                  interval={Math.max(0, Math.ceil(chartData.length / 6) - 1)} style={{ fontSize: '10px' }} />
                 <YAxis stroke="#666" style={{ fontSize: '12px' }} />
                 <Tooltip
+                  wrapperStyle={{ pointerEvents: 'none' }}
                   contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #333', borderRadius: '8px' }}
                   labelStyle={{ color: '#fff' }}
+                  formatter={value => [`${Number(value).toLocaleString('pt-BR')} ${metric.unit}`, metric.label]}
                 />
-                <Line type="monotone" dataKey="volume" stroke="#3b82f6" strokeWidth={2} dot={{ fill: '#3b82f6' }} />
+                <Line type="monotone" dataKey={metric.id} name={metric.label} stroke="#3b82f6" strokeWidth={2}
+                  activeDot={false}
+                  dot={<ProgressPoint metric={metric} selectedIndex={selectedPoint} onSelect={setSelectedPoint} />}
+                />
               </LineChart>
             </ResponsiveContainer>
-          </div>
-        )}
+            <p aria-live="polite" className="mt-2 rounded-xl bg-white/[0.04] px-3 py-2 text-xs text-gray-400">
+              {selectedPoint !== null && chartData[selectedPoint]
+                ? <><span className="text-gray-400">{chartData[selectedPoint].date} · </span>
+                    <strong className="text-blue-300">{Number(chartData[selectedPoint][metric.id]).toLocaleString('pt-BR')} {metric.unit}</strong></>
+                : 'Toque em um ponto para ver o valor.'}
+            </p>
+            </>
+          ) : (
+            <p className="py-6 text-center text-sm text-gray-500">Nenhum treino neste período.</p>
+          )}
+        </div>
 
         {/* Body Measurements */}
         <div>

@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def dreamerVersion = new groovy.json.JsonSlurper().parse(file('../../src/appVersion.json'))
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,8 +15,8 @@ android {
     defaultConfig {
         applicationId "com.dreamer.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode dreamerVersion.androidVersionCode
+        versionName dreamerVersion.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,6 +25,12 @@ android {
         }
     }
     buildTypes {
+        deviceTest {
+            initWith debug
+            matchingFallbacks = ['debug']
+            applicationIdSuffix ".devtest"
+            versionNameSuffix "-test"
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

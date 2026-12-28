@@ -300,15 +300,7 @@ const repDbExercises = [
     instructions: 'Segure a barra à frente dos ombros e faça um agachamento frontal. Ao subir, use o impulso das pernas para empurrar a barra acima da cabeça. Desça a barra com controle até os ombros e inicie a próxima repetição.',
   },
 ].map(exercise => {
-  const videoMedia = {
-    'bicep-curl': 'barbell-biceps-curl',
-    'reverse-grip-lat-pulldown': 'lat-pulldown',
-    'single-arm-tricep-pushdown': 'triceps-pushdown',
-  };
-  const videoId = videoMedia[exercise.sourceId];
-  const mediaId = videoId || exercise.sourceId;
-  const extension = videoId ? 'mp4' : 'webp';
-  const media = `/exercises/exercisesdb/${mediaId}.${extension}`;
+  const media = `/exercises/exercisesdb/${exercise.sourceId}.webp`;
 
   return {
     ...exercise,
@@ -316,8 +308,8 @@ const repDbExercises = [
     repCountSlug: exercise.sourceId,
     media,
     image: media,
-    poster: videoId ? null : `/exercises/exercisesdb/${exercise.sourceId}-poster.webp`,
-    mediaType: videoId ? 'video/mp4' : 'image/webp',
+    poster: `/exercises/exercisesdb/${exercise.sourceId}-poster.webp`,
+    mediaType: 'image/webp',
     createdAt: '2026-12-24T00:00:00.000Z',
   };
 });

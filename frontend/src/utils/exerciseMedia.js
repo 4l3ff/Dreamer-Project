@@ -3,11 +3,6 @@ export const getExercisePoster = (exercise) => {
   if (exercise?.sourceId && exercise?.mediaType === 'image/webp') {
     return `/exercises/exercisesdb/${exercise.sourceId}-poster.webp`;
   }
-  const media = exercise?.media || exercise?.image;
-  const videoAsset = media?.match(/^\/exercises\/exercisesdb\/([^/?]+)\.mp4$/i);
-  if (exercise?.mediaType?.startsWith('video/') && videoAsset) {
-    return `/exercises/exercisesdb/${videoAsset[1]}-poster.jpg`;
-  }
   return null;
 };
 

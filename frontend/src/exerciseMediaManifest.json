@@ -1,0 +1,206 @@
+{
+  "builtin_crossover_polia": {
+    "media": "/exercises/exercisesdb/cable-crossover.mp4",
+    "image": "/exercises/exercisesdb/cable-crossover.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/cable-crossover-poster.jpg"
+  },
+  "builtin_crucifixo": {
+    "media": "/exercises/exercisesdb/dumbbell-fly.mp4",
+    "image": "/exercises/exercisesdb/dumbbell-fly.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/dumbbell-fly-poster.jpg"
+  },
+  "builtin_push_up": {
+    "media": "/exercises/exercisesdb/push-up.mp4",
+    "image": "/exercises/exercisesdb/push-up.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/push-up-poster.jpg"
+  },
+  "builtin_triceps_kickback": {
+    "media": "/exercises/exercisesdb/tricep-kickback.mp4",
+    "image": "/exercises/exercisesdb/tricep-kickback.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/tricep-kickback-poster.jpg"
+  },
+  "builtin_skullcrusher": {
+    "media": "/exercises/exercisesdb/overhead-triceps-extension.mp4",
+    "image": "/exercises/exercisesdb/overhead-triceps-extension.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/overhead-triceps-extension-poster.jpg"
+  },
+  "builtin_french_press": {
+    "media": "/exercises/exercisesdb/overhead-triceps-extension.mp4",
+    "image": "/exercises/exercisesdb/overhead-triceps-extension.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/overhead-triceps-extension-poster.jpg"
+  },
+  "builtin_bike": {
+    "media": "/exercises/exercisesdb/stationary-bike.mp4",
+    "image": "/exercises/exercisesdb/stationary-bike.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/stationary-bike-poster.jpg"
+  },
+  "builtin_dumbbell_lunge": {
+    "media": "/exercises/exercisesdb/dumbbell-reverse-lunge.mp4",
+    "image": "/exercises/exercisesdb/dumbbell-reverse-lunge.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/dumbbell-reverse-lunge-poster.jpg"
+  },
+  "builtin_sumo_deadlift": {
+    "media": "/exercises/exercisesdb/sumo-deadlift.mp4",
+    "image": "/exercises/exercisesdb/sumo-deadlift.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/sumo-deadlift-poster.jpg"
+  },
+  "builtin_leg_extension": {
+    "media": "/exercises/exercisesdb/leg-extension.mp4",
+    "image": "/exercises/exercisesdb/leg-extension.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/leg-extension-poster.jpg"
+  },
+  "builtin_calf_raise": {
+    "media": "/exercises/exercisesdb/standing-calf-raise.mp4",
+    "image": "/exercises/exercisesdb/standing-calf-raise.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/standing-calf-raise-poster.jpg"
+  },
+  "builtin_mobility_upper": {
+    "media": "/exercises/exercisesdb/arm-circles.mp4",
+    "image": "/exercises/exercisesdb/arm-circles.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/arm-circles-poster.jpg"
+  },
+  "builtin_cavalinho_row": {
+    "media": "/exercises/exercisesdb/t-bar-row.mp4",
+    "image": "/exercises/exercisesdb/t-bar-row.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/t-bar-row-poster.jpg"
+  },
+  "builtin_pulldown": {
+    "media": "/exercises/exercisesdb/straight-arm-pulldown.mp4",
+    "image": "/exercises/exercisesdb/straight-arm-pulldown.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/straight-arm-pulldown-poster.jpg"
+  },
+  "builtin_simultaneous_curl": {
+    "media": "/exercises/exercisesdb/band-biceps-curl.mp4",
+    "image": "/exercises/exercisesdb/band-biceps-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/band-biceps-curl-poster.jpg"
+  },
+  "builtin_ez_bar_curl": {
+    "media": "/exercises/exercisesdb/ez-bar-curl.mp4",
+    "image": "/exercises/exercisesdb/ez-bar-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/ez-bar-curl-poster.jpg"
+  },
+  "builtin_alternating_hammer_curl": {
+    "media": "/exercises/exercisesdb/hammer-curl.mp4",
+    "image": "/exercises/exercisesdb/hammer-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/hammer-curl-poster.jpg"
+  },
+  "builtin_scott_curl": {
+    "media": "/exercises/exercisesdb/preacher-curl.mp4",
+    "image": "/exercises/exercisesdb/preacher-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/preacher-curl-poster.jpg"
+  },
+  "builtin_hip_thrust": {
+    "media": "/exercises/exercisesdb/hip-thrust.mp4",
+    "image": "/exercises/exercisesdb/hip-thrust.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/hip-thrust-poster.jpg"
+  },
+  "builtin_glute_max": {
+    "media": "/exercises/exercisesdb/glute-kickback.mp4",
+    "image": "/exercises/exercisesdb/glute-kickback.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/glute-kickback-poster.jpg"
+  },
+  "builtin_lying_leg_curl": {
+    "media": "/exercises/exercisesdb/seated-leg-curl.mp4",
+    "image": "/exercises/exercisesdb/seated-leg-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/seated-leg-curl-poster.jpg"
+  },
+  "builtin_standing_leg_curl": {
+    "media": "/exercises/exercisesdb/standing-leg-curl.jpg",
+    "image": "/exercises/exercisesdb/standing-leg-curl.jpg",
+    "mediaType": "image/jpeg",
+    "poster": null
+  },
+  "builtin_leg_press_calf": {
+    "media": "/exercises/exercisesdb/calf-press.mp4",
+    "image": "/exercises/exercisesdb/calf-press.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/calf-press-poster.jpg"
+  },
+  "builtin_stiff": {
+    "media": "/exercises/exercisesdb/romanian-deadlift.mp4",
+    "image": "/exercises/exercisesdb/romanian-deadlift.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/romanian-deadlift-poster.jpg"
+  },
+  "builtin_diagonal_shoulder_raise": {
+    "media": "/exercises/exercisesdb/dumbbell-lateral-raise.mp4",
+    "image": "/exercises/exercisesdb/dumbbell-lateral-raise.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/dumbbell-lateral-raise-poster.jpg"
+  },
+  "builtin_barbell_shoulder_press": {
+    "media": "/exercises/exercisesdb/overhead-press.mp4",
+    "image": "/exercises/exercisesdb/overhead-press.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/overhead-press-poster.jpg"
+  },
+  "builtin_arnold_press": {
+    "media": "/exercises/exercisesdb/arnold-press.mp4",
+    "image": "/exercises/exercisesdb/arnold-press.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/arnold-press-poster.jpg"
+  },
+  "builtin_dumbbell_upright_row": {
+    "media": "/exercises/exercisesdb/dumbbell-upright-row.mp4",
+    "image": "/exercises/exercisesdb/dumbbell-upright-row.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/dumbbell-upright-row-poster.jpg"
+  },
+  "builtin_cable_trap_raise": {
+    "media": "/exercises/exercisesdb/cable-shrug.mp4",
+    "image": "/exercises/exercisesdb/cable-shrug.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/cable-shrug-poster.jpg"
+  },
+  "builtin_band_biceps_curl": {
+    "media": "/exercises/exercisesdb/band-biceps-curl.mp4",
+    "image": "/exercises/exercisesdb/band-biceps-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/band-biceps-curl-poster.jpg"
+  },
+  "builtin_triceps_kickback_unilateral": {
+    "media": "/exercises/exercisesdb/tricep-kickback.mp4",
+    "image": "/exercises/exercisesdb/tricep-kickback.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/tricep-kickback-poster.jpg"
+  },
+  "builtin_romanian_deadlift": {
+    "media": "/exercises/exercisesdb/romanian-deadlift.mp4",
+    "image": "/exercises/exercisesdb/romanian-deadlift.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/romanian-deadlift-poster.jpg"
+  },
+  "builtin_hammer_curl": {
+    "media": "/exercises/exercisesdb/hammer-curl.mp4",
+    "image": "/exercises/exercisesdb/hammer-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/hammer-curl-poster.jpg"
+  },
+  "repdb_bicep-curl": {
+    "media": "/exercises/exercisesdb/dumbbell-biceps-curl.mp4",
+    "image": "/exercises/exercisesdb/dumbbell-biceps-curl.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/dumbbell-biceps-curl-poster.jpg"
+  }
+}
