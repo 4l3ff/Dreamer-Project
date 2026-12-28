@@ -1,13 +1,37 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { initDB, getAllItems, updateItem } from '../utils/db';
 
 const AppContext = createContext();
+const ACTIVE_WORKOUT_STORAGE_KEY = 'dreamer.activeWorkout';
+
+const readStoredActiveWorkout = () => {
+  try {
+    const serializedWorkout = window.localStorage.getItem(ACTIVE_WORKOUT_STORAGE_KEY);
+    if (!serializedWorkout) return null;
+
+    const workout = JSON.parse(serializedWorkout);
+    if (
+      !workout
+      || typeof workout !== 'object'
+      || typeof workout.id !== 'string'
+      || typeof workout.startTime !== 'string'
+      || !Array.isArray(workout.exercises)
+    ) {
+      throw new Error('O treino salvo possui um formato inválido.');
+    }
+    return workout;
+  } catch (error) {
+    console.error('Não foi possível restaurar o treino em andamento:', error);
+    return null;
+  }
+};
 
 export const DEFAULT_USER_PREFERENCES = {
   firstDayOfWeek: 'monday',
   defaultRestEnabled: false,
   defaultRestTime: 60,
   notificationsEnabled: false,
+  notificationsSoundEnabled: true,
 };
 
 export const useApp = () => useContext(AppContext);
@@ -21,8 +45,27 @@ export const AppProvider = ({ children }) => {
   const [exercises, setExercises] = useState([]);
   const [folders, setFolders] = useState([]);
   const [measurements, setMeasurements] = useState([]);
-  const [activeWorkout, setActiveWorkout] = useState(null);
+  const [restoredActiveWorkout] = useState(readStoredActiveWorkout);
+  const [activeWorkout, setActiveWorkoutState] = useState(restoredActiveWorkout);
+  const activeWorkoutRef = useRef(restoredActiveWorkout);
   const [routineDraft, setRoutineDraft] = useState(null);
+
+  const setActiveWorkout = useCallback((workoutOrUpdater) => {
+    const nextWorkout = typeof workoutOrUpdater === 'function'
+      ? workoutOrUpdater(activeWorkoutRef.current)
+      : workoutOrUpdater;
+    activeWorkoutRef.current = nextWorkout;
+    try {
+      if (nextWorkout) {
+        window.localStorage.setItem(ACTIVE_WORKOUT_STORAGE_KEY, JSON.stringify(nextWorkout));
+      } else {
+        window.localStorage.removeItem(ACTIVE_WORKOUT_STORAGE_KEY);
+      }
+    } catch (error) {
+      console.error('Não foi possível salvar o treino em andamento:', error);
+    }
+    setActiveWorkoutState(nextWorkout);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -72,8 +115,6 @@ export const AppProvider = ({ children }) => {
       await updateItem('userProfile', profile);
     }
 
-    setUserProfile(profile);
-
     const [workoutsData, routinesData, exercisesData, foldersData, measurementsData] = await Promise.all([
       getAllItems('workouts'),
       getAllItems('routines'),
@@ -82,11 +123,22 @@ export const AppProvider = ({ children }) => {
       getAllItems('measurements'),
     ]);
 
+    const sortedMeasurements = measurementsData.sort((a, b) => new Date(b.date) - new Date(a.date));
+    const latestWeightMeasurement = sortedMeasurements.find(measurement => (
+      measurement.weight !== null
+      && measurement.weight !== undefined
+      && measurement.weight !== ''
+      && Number.isFinite(Number(measurement.weight))
+      && Number(measurement.weight) > 0
+    ));
+    setUserProfile(latestWeightMeasurement
+      ? { ...profile, weight: Number(latestWeightMeasurement.weight) }
+      : profile);
     setWorkouts(workoutsData.sort((a, b) => new Date(b.date) - new Date(a.date)));
     setRoutines(routinesData);
     setExercises(exercisesData);
     setFolders(foldersData);
-    setMeasurements(measurementsData.sort((a, b) => new Date(b.date) - new Date(a.date)));
+    setMeasurements(sortedMeasurements);
   };
 
   const refreshData = async () => {
@@ -106,6 +158,7 @@ export const AppProvider = ({ children }) => {
         folders,
         measurements,
         activeWorkout,
+        activeWorkoutRestored: Boolean(restoredActiveWorkout),
         setActiveWorkout,
         routineDraft,
         setRoutineDraft,

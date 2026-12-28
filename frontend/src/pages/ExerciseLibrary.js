@@ -1,14 +1,15 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Search, Dumbbell, Pencil, ChevronRight, ImagePlus } from 'lucide-react';
+import { ArrowLeft, Plus, Search, Dumbbell, Pencil, ChevronRight, ImagePlus, Link2, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { addItem, updateItem } from '../utils/db';
+import { addItem, deleteItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
 import { createMediaPoster, getExercisePoster } from '../utils/exerciseMedia';
+import { getRepCountUrl } from '../utils/repCountUrl';
 
 const ExerciseLibrary = () => {
   const navigate = useNavigate();
@@ -41,6 +42,7 @@ const ExerciseLibrary = () => {
   const [newExerciseEquipment, setNewExerciseEquipment] = useState('');
   const [newExerciseDescription, setNewExerciseDescription] = useState('');
   const [newExerciseInstructions, setNewExerciseInstructions] = useState('');
+  const [newExerciseLink, setNewExerciseLink] = useState('');
   const [newExerciseMedia, setNewExerciseMedia] = useState(null);
   const [newExerciseMediaType, setNewExerciseMediaType] = useState('');
   const [newExercisePoster, setNewExercisePoster] = useState(null);
@@ -106,6 +108,17 @@ const ExerciseLibrary = () => {
       return;
     }
 
+    const customUrl = newExerciseLink.trim();
+    if (customUrl) {
+      try {
+        const parsedUrl = new URL(customUrl);
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Protocolo de URL não permitido');
+      } catch (error) {
+        toast.error('Informe um link válido começando com https:// ou http://');
+        return;
+      }
+    }
+
     const exercise = {
       ...editingExercise,
       id: editingExercise?.id || `exercise_${Date.now()}`,
@@ -115,6 +128,7 @@ const ExerciseLibrary = () => {
       equipment: newExerciseEquipment.trim(),
       description: newExerciseDescription.trim(),
       instructions: newExerciseInstructions.trim(),
+      customUrl: customUrl || null,
       image: newExerciseMediaType.startsWith('image/') ? newExerciseMedia : null,
       media: newExerciseMedia,
       poster: newExercisePoster,
@@ -138,6 +152,7 @@ const ExerciseLibrary = () => {
       setNewExerciseEquipment('');
       setNewExerciseDescription('');
       setNewExerciseInstructions('');
+      setNewExerciseLink('');
       setNewExerciseMedia(null);
       setNewExerciseMediaType('');
       setNewExercisePoster(null);
@@ -158,6 +173,7 @@ const ExerciseLibrary = () => {
     setNewExerciseEquipment('');
     setNewExerciseDescription('');
     setNewExerciseInstructions('');
+    setNewExerciseLink('');
     setNewExerciseMedia(null);
     setNewExerciseMediaType('');
     setNewExercisePoster(null);
@@ -174,12 +190,29 @@ const ExerciseLibrary = () => {
     setNewExerciseEquipment(exercise.equipment || '');
     setNewExerciseDescription(exercise.description || '');
     setNewExerciseInstructions(exercise.instructions || '');
+    const isCatalogExercise = exercise.id?.startsWith('builtin_') || exercise.id?.startsWith('repdb_');
+    setNewExerciseLink(exercise.customUrl || (isCatalogExercise ? getRepCountUrl(exercise) : ''));
     setNewExerciseMedia(exercise.media || exercise.image || null);
     setNewExerciseMediaType(exercise.mediaType || '');
     setNewExercisePoster(exercise.poster || getExercisePoster(exercise));
     posterRequestId.current += 1;
     setIsGeneratingPoster(false);
     setShowNewExercise(true);
+  };
+
+  const deleteCustomExercise = async () => {
+    if (!editingExercise?.id?.startsWith('exercise_')) return;
+    if (!window.confirm(`Excluir permanentemente o exercício "${editingExercise.name}" da biblioteca?`)) return;
+    try {
+      await deleteItem('exercises', editingExercise.id);
+      await refreshData();
+      setShowNewExercise(false);
+      setEditingExercise(null);
+      toast.success('Exercício excluído da biblioteca');
+    } catch (error) {
+      console.error('Error deleting exercise:', error);
+      toast.error('Não foi possível excluir o exercício');
+    }
   };
 
   const selectExercise = (exercise) => {
@@ -488,6 +521,21 @@ const ExerciseLibrary = () => {
                     className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
                   />
                 </div>
+                <div>
+                  <label htmlFor="exercise-custom-link" className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-gray-300">
+                    <Link2 size={13} className="text-blue-300" />
+                    Link de referência
+                    <span className="font-normal text-gray-500">· opcional</span>
+                  </label>
+                  <Input
+                    id="exercise-custom-link"
+                    type="url"
+                    value={newExerciseLink}
+                    onChange={event => setNewExerciseLink(event.target.value)}
+                    placeholder="https://..."
+                    className="h-11 rounded-xl border-white/10 bg-[#0c0e13] text-sm placeholder:text-gray-600 focus-visible:border-blue-400/50"
+                  />
+                </div>
               </div>
             </section>
 
@@ -518,6 +566,19 @@ const ExerciseLibrary = () => {
             </section>
 
             <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-white/[0.07] bg-[#11141c]/95 px-5 pb-1 pt-4 backdrop-blur-xl">
+              {editingExercise?.id?.startsWith('exercise_') && (
+                <Button
+                  type="button"
+                  onClick={deleteCustomExercise}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Excluir exercício criado manualmente"
+                  title="Excluir exercício"
+                  className="h-11 w-11 shrink-0 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                >
+                  <Trash2 size={17} />
+                </Button>
+              )}
               <Button
                 onClick={() => setShowNewExercise(false)}
                 variant="outline"

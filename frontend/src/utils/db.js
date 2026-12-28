@@ -23,7 +23,7 @@ const DEFAULT_EXERCISES = [
     muscleGroup: 'Quadríceps, glúteos e posteriores',
     equipment: 'Barra e rack',
     description: 'Movimento composto para força e desenvolvimento das pernas.',
-    instructions: 'Posicione a barra com segurança, mantenha o tronco firme e os pés estáveis. Flexione quadris e joelhos de forma controlada e retorne empurrando o chão.',
+    instructions: 'Com ou sem carga, apoie os pés no chão e mantenha o tronco firme. Flexione quadris e joelhos até uma amplitude confortável, mantendo-os alinhados com os pés. Empurre o chão para voltar sem travar os joelhos.',
     media: '/exercises/exercisesdb/bodyweight-squat.mp4',
     image: '/exercises/exercisesdb/bodyweight-squat.mp4',
     mediaType: 'video/mp4',
@@ -56,7 +56,8 @@ const DEFAULT_EXERCISES = [
   {
     id: 'builtin_puxada_frontal',
     name: 'Puxada frontal',
-    muscleGroup: 'Costas e bíceps',
+    muscleGroup: 'Grande dorsal',
+    secondaryMuscleGroup: 'Bíceps, romboides e deltoide posterior',
     equipment: 'Polia alta e barra',
     description: 'Exercício de puxada vertical para as costas.',
     instructions: 'Sente-se com as coxas firmes sob o apoio. Puxe a barra em direção à parte alta do peito, mantendo o tronco estável, e retorne devagar.',
@@ -68,7 +69,8 @@ const DEFAULT_EXERCISES = [
   {
     id: 'builtin_remada_baixa',
     name: 'Remada baixa',
-    muscleGroup: 'Costas e bíceps',
+    muscleGroup: 'Grande dorsal e romboides',
+    secondaryMuscleGroup: 'Bíceps e deltoide posterior',
     equipment: 'Polia baixa e puxador',
     description: 'Exercício de puxada horizontal para as costas.',
     instructions: 'Sente-se com a coluna neutra e os braços estendidos. Puxe o acessório em direção ao abdômen sem balançar o tronco e volte com controle.',
@@ -224,7 +226,8 @@ const DEFAULT_EXERCISES = [
   {
     id: 'builtin_seated_row_pronated',
     name: 'Remada sentada pronada',
-    muscleGroup: 'Costas e bíceps',
+    muscleGroup: 'Grande dorsal e romboides',
+    secondaryMuscleGroup: 'Bíceps e deltoide posterior',
     equipment: 'Polia baixa e puxador',
     description: 'Remada sentada com pegada pronada para fortalecer costas e parte posterior dos ombros.',
     instructions: 'Sente-se com a coluna neutra e segure o puxador com as palmas voltadas para baixo. Puxe em direção ao abdômen sem balançar o tronco e retorne com controle.',
@@ -250,11 +253,11 @@ const DEFAULT_EXERCISES = [
   },
   {
     id: 'builtin_simultaneous_curl',
-    name: 'Rosca simultânea',
+    name: 'Rosca alternada com halteres',
     muscleGroup: 'Bíceps',
     equipment: 'Halteres',
-    description: 'Flexão simultânea dos cotovelos com halteres para trabalhar os bíceps.',
-    instructions: 'Segure um halter em cada mão, mantenha os cotovelos próximos ao corpo e flexione os braços juntos sem balançar o tronco. Desça com controle.',
+    description: 'Flexão alternada dos cotovelos com halteres para treinar cada braço separadamente.',
+    instructions: 'Segure um halter em cada mão e mantenha os cotovelos próximos ao corpo. Flexione um braço sem balançar o tronco enquanto o outro permanece estendido. Desça com controle e alterne os lados.',
   },
   {
     id: 'builtin_ez_bar_curl',
@@ -294,7 +297,7 @@ const DEFAULT_EXERCISES = [
   },
   {
     id: 'builtin_glute_max',
-    name: 'Glúteo máximo',
+    name: 'Coice na polia',
     muscleGroup: 'Glúteo máximo',
     equipment: 'Polia ou máquina',
     description: 'Extensão do quadril com foco no glúteo máximo.',
@@ -310,7 +313,7 @@ const DEFAULT_EXERCISES = [
   },
   {
     id: 'builtin_standing_leg_curl',
-    name: 'Flexão em pé',
+    name: 'Flexora em pé',
     muscleGroup: 'Posteriores da coxa',
     equipment: 'Cadeira flexora em pé ou polia',
     description: 'Flexão unilateral do joelho para trabalhar os posteriores da coxa.',
@@ -355,10 +358,6 @@ const DEFAULT_EXERCISES = [
     equipment: 'Halteres',
     description: 'Desenvolvimento com rotação dos antebraços para trabalhar os ombros.',
     instructions: 'Comece com os halteres à frente dos ombros e as palmas voltadas para você. Gire as mãos enquanto empurra para cima e reverta o movimento ao descer.',
-    media: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
-    image: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4',
-    mediaType: 'video/mp4',
-    poster: '/exercises/exercisesdb/dumbbell-shoulder-press-poster.jpg',
   },
   {
     id: 'builtin_dumbbell_upright_row',
@@ -378,6 +377,83 @@ const DEFAULT_EXERCISES = [
   },
 ];
 
+const CATALOG_FIELD_CORRECTIONS = {
+  builtin_agachamento_livre: {
+    instructions: {
+      from: 'Posicione a barra com segurança, mantenha o tronco firme e os pés estáveis. Flexione quadris e joelhos de forma controlada e retorne empurrando o chão.',
+      to: 'Com ou sem carga, apoie os pés no chão e mantenha o tronco firme. Flexione quadris e joelhos até uma amplitude confortável, mantendo-os alinhados com os pés. Empurre o chão para voltar sem travar os joelhos.',
+    },
+  },
+  builtin_puxada_frontal: {
+    muscleGroup: { from: 'Costas e bíceps', to: 'Grande dorsal' },
+    secondaryMuscleGroup: { from: undefined, to: 'Bíceps, romboides e deltoide posterior' },
+  },
+  builtin_remada_baixa: {
+    muscleGroup: { from: 'Costas e bíceps', to: 'Grande dorsal e romboides' },
+    secondaryMuscleGroup: { from: undefined, to: 'Bíceps e deltoide posterior' },
+  },
+  builtin_seated_row_pronated: {
+    muscleGroup: { from: 'Costas e bíceps', to: 'Grande dorsal e romboides' },
+    secondaryMuscleGroup: { from: undefined, to: 'Bíceps e deltoide posterior' },
+  },
+  builtin_simultaneous_curl: {
+    name: { from: 'Rosca simultânea', to: 'Rosca alternada com halteres' },
+    description: {
+      from: 'Flexão simultânea dos cotovelos com halteres para trabalhar os bíceps.',
+      to: 'Flexão alternada dos cotovelos com halteres para treinar cada braço separadamente.',
+    },
+    instructions: {
+      from: 'Segure um halter em cada mão, mantenha os cotovelos próximos ao corpo e flexione os braços juntos sem balançar o tronco. Desça com controle.',
+      to: 'Segure um halter em cada mão e mantenha os cotovelos próximos ao corpo. Flexione um braço sem balançar o tronco enquanto o outro permanece estendido. Desça com controle e alterne os lados.',
+    },
+  },
+  builtin_glute_max: {
+    name: { from: 'Glúteo máximo', to: 'Coice na polia' },
+  },
+  builtin_standing_leg_curl: {
+    name: { from: 'Flexão em pé', to: 'Flexora em pé' },
+  },
+  builtin_arnold_press: {
+    media: { from: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4', to: null },
+    image: { from: '/exercises/exercisesdb/dumbbell-shoulder-press.mp4', to: null },
+    poster: { from: '/exercises/exercisesdb/dumbbell-shoulder-press-poster.jpg', to: null },
+    mediaType: { from: 'video/mp4', to: null },
+  },
+  'repdb_front-squat': {
+    muscleGroup: { from: 'Glúteo máximo, quadríceps', to: 'Quadríceps e glúteo máximo' },
+  },
+  'repdb_barbell-reverse-lunge': {
+    muscleGroup: { from: 'Glúteo máximo, quadríceps', to: 'Quadríceps e glúteo máximo' },
+  },
+  'repdb_smith-machine-front-squat': {
+    muscleGroup: { from: 'Glúteo máximo, quadríceps', to: 'Quadríceps e glúteo máximo' },
+  },
+  'repdb_rowing-machine': {
+    muscleGroup: { from: 'Grande dorsal, quadríceps', to: 'Quadríceps e glúteo máximo' },
+    secondaryMuscleGroup: {
+      from: 'Bíceps, eretores da coluna, glúteo máximo, posteriores da coxa, romboides, trapézio',
+      to: 'Grande dorsal, bíceps, eretores da coluna, posteriores da coxa, romboides, trapézio',
+    },
+  },
+  'repdb_running': {
+    muscleGroup: { from: 'Gastrocnêmio, quadríceps', to: 'Sistema cardiovascular, quadríceps e panturrilhas' },
+  },
+};
+
+const applyCatalogCorrections = (exercise) => {
+  const corrections = CATALOG_FIELD_CORRECTIONS[exercise.id];
+  if (!corrections) return exercise;
+
+  let correctedExercise = exercise;
+  Object.entries(corrections).forEach(([field, correction]) => {
+    if (correctedExercise[field] === correction.from) {
+      if (correctedExercise === exercise) correctedExercise = { ...exercise };
+      correctedExercise[field] = correction.to;
+    }
+  });
+  return correctedExercise;
+};
+
 const seedExercises = (database) => new Promise((resolve, reject) => {
   const transaction = database.transaction(['exercises'], 'readwrite');
   const exerciseStore = transaction.objectStore('exercises');
@@ -390,7 +466,12 @@ const seedExercises = (database) => new Promise((resolve, reject) => {
     )));
 
     [...DEFAULT_EXERCISES, ...repDbExercises].forEach(exercise => {
-      const existing = existingById.get(exercise.id);
+      const storedExercise = existingById.get(exercise.id);
+      const existing = storedExercise ? applyCatalogCorrections(storedExercise) : null;
+      if (existing && existing !== storedExercise) {
+        exerciseStore.put(existing);
+        existingById.set(exercise.id, existing);
+      }
       if (existing?.source === 'RepDB') {
         exerciseStore.put({
           ...existing,

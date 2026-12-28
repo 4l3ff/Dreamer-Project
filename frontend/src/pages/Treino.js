@@ -10,7 +10,7 @@ import { addItem, deleteItem, updateItem } from '../utils/db';
 import { toast } from 'sonner';
 
 const Treino = () => {
-  const { routines, folders, refreshData, setRoutineDraft } = useApp();
+  const { routines, folders, refreshData, setRoutineDraft, activeWorkout } = useApp();
   const navigate = useNavigate();
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [showFolderDialog, setShowFolderDialog] = useState(false);
@@ -21,8 +21,18 @@ const Treino = () => {
     ? routines
     : routines.filter(r => r.folderId === selectedFolder);
 
+  const startWorkout = (routine) => {
+    if (activeWorkout) {
+      toast.info('Já existe um treino em andamento. Retome-o ou cancele-o antes de iniciar outro.');
+      navigate('/treino/ativo', { state: { resume: true } });
+      return;
+    }
+
+    navigate('/treino/ativo', { state: routine ? { routine } : { type: 'quick' } });
+  };
+
   const startQuickWorkout = () => {
-    navigate('/treino/ativo', { state: { type: 'quick' } });
+    startWorkout(null);
   };
 
   const openNewFolder = () => {
@@ -231,7 +241,7 @@ const Treino = () => {
                   </div>
                   <div className="flex gap-2">
                     <Button
-                      onClick={() => navigate('/treino/ativo', { state: { routine } })}
+                      onClick={() => startWorkout(routine)}
                       data-testid={`start-routine-${routine.id}`}
                       className="h-10 flex-1 rounded-xl bg-blue-500 hover:bg-blue-400"
                     >

@@ -5,7 +5,7 @@ import { ArrowLeft, Dumbbell, ExternalLink, Play } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { getItem } from '../utils/db';
 import { getExercisePoster } from '../utils/exerciseMedia';
-import { getRepCountUrl } from '../utils/repCountUrl';
+import { getExerciseReferenceUrl } from '../utils/repCountUrl';
 
 const ExerciseDetails = () => {
   const { id } = useParams();
@@ -39,6 +39,7 @@ const ExerciseDetails = () => {
   const media = exercise?.media || exercise?.image;
   const isVideo = exercise?.mediaType?.startsWith('video/');
   const poster = getExercisePoster(exercise);
+  const referenceUrl = getExerciseReferenceUrl(exercise);
 
   return (
     <div className="min-h-screen bg-[#090a0e] pb-8 text-white">
@@ -120,13 +121,13 @@ const ExerciseDetails = () => {
 
             <div className="flex justify-end">
               <a
-                href={getRepCountUrl(exercise)}
+                href={referenceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-gray-500 transition hover:text-blue-300"
-                aria-label={`Ver ${exercise.name} no RepCount`}
+                aria-label={`Abrir referência do exercício ${exercise.name}`}
               >
-                Ver exercício no RepCount
+                Abrir referência do exercício
                 <ExternalLink size={13} />
               </a>
             </div>

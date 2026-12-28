@@ -81,6 +81,8 @@ Durante o treino:
 - Use **⏸** para pausar ou **▶** para continuar
 - Receba notificação quando o tempo acabar
 - Ative **Notificações de descanso** em **Perfil → Configurações** para receber o aviso fora do app
+- No APK Android, permita **Notificações** e **Alarmes e lembretes** quando solicitado; o som pode ser ligado ou desligado nessa mesma tela.
+- O modo silencioso do celular, restrições do fabricante ou o encerramento forçado do app podem impedir ou atrasar o aviso.
 
 ### Backup de Dados
 1. Aba **Perfil** → Ícone de **engrenagem** (Configurações)

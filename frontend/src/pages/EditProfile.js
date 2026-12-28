@@ -13,7 +13,6 @@ const EditProfile = () => {
   const { userProfile, refreshData } = useApp();
 
   const [name, setName] = useState('');
-  const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
   const [sex, setSex] = useState('');
   const [birthDate, setBirthDate] = useState(null);
@@ -22,7 +21,6 @@ const EditProfile = () => {
   useEffect(() => {
     if (userProfile) {
       setName(userProfile.name || '');
-      setWeight(userProfile.weight?.toString() || '');
       setHeight(userProfile.height?.toString() || '');
       setSex(userProfile.sex || '');
       setBirthDate(userProfile.birthDate ? new Date(userProfile.birthDate) : null);
@@ -54,7 +52,6 @@ const EditProfile = () => {
       ...userProfile,
       id: 'main',
       name: name.trim(),
-      weight: parseFloat(weight) || 70,
       height: parseFloat(height) || 170,
       sex,
       birthDate: birthDate ? birthDate.toISOString() : null,
@@ -163,20 +160,6 @@ const EditProfile = () => {
                 <option value="female">Feminino</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-2 block text-xs text-gray-400">Peso (kg)</label>
-              <Input
-                type="number"
-                min="1"
-                step="0.1"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                placeholder="70"
-                className="h-11 rounded-xl border-white/[0.08] bg-[#0d0f13]"
-                data-testid="weight-input"
-              />
-            </div>
             <div>
               <label className="mb-2 block text-xs text-gray-400">Altura (cm)</label>
               <Input
@@ -189,7 +172,9 @@ const EditProfile = () => {
                 data-testid="height-input"
               />
             </div>
-            </div>
+            <p className="mt-3 text-xs leading-relaxed text-gray-500">
+              O peso exibido no perfil acompanha sua medição corporal mais recente. Atualize-o em Medições.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-white/[0.06] bg-[#14171d] p-4">

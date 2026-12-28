@@ -3,18 +3,16 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
 import { ArrowLeft, Plus, Check, Play, Pause, Trash2, Save, Clock3, Dumbbell, ChevronRight } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { addItem } from '../utils/db';
 import { calculateCalories, calculateVolume } from '../utils/calculations';
 import { toast } from 'sonner';
-import RestDurationPicker from '../components/RestDurationPicker';
+import RestDurationDialog from '../components/RestDurationDialog';
 import ExerciseOptionsMenu from '../components/ExerciseOptionsMenu';
 import ExerciseReorderDialog from '../components/ExerciseReorderDialog';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { getExercisePoster } from '../utils/exerciseMedia';
-
-const REST_NOTIFICATION_ID = 8241;
+import { REST_NOTIFICATION_ID } from '../utils/restNotifications';
 
 const ActiveWorkout = () => {
   const location = useLocation();
@@ -111,8 +109,11 @@ const ActiveWorkout = () => {
       setRestTimer(remainingSeconds);
       if (remainingSeconds > 0) return;
       setIsResting(false);
-      setRestEndsAt(null);
-      if (audioRef.current) {
+      if (
+        audioRef.current
+        && userProfile?.preferences?.notificationsSoundEnabled !== false
+        && (!Capacitor.isNativePlatform() || !userProfile?.preferences?.notificationsEnabled)
+      ) {
         audioRef.current.play().catch(error => console.log('Audio play failed:', error));
       }
       if (
@@ -144,37 +145,12 @@ const ActiveWorkout = () => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isResting, restEndsAt, userProfile?.preferences?.notificationsEnabled]);
-
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return undefined;
-
-    const syncRestNotification = async () => {
-      try {
-        if (!userProfile?.preferences?.notificationsEnabled || (!isResting && restTimer > 0)) {
-          await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
-          return;
-        }
-        if (isResting && restEndsAt && restEndsAt > Date.now()) {
-          await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
-          await LocalNotifications.schedule({
-            notifications: [{
-              id: REST_NOTIFICATION_ID,
-              title: 'Descanso finalizado',
-              body: 'Pronto para a próxima série.',
-              schedule: { at: new Date(restEndsAt), allowWhileIdle: true },
-            }],
-          });
-        }
-      } catch (error) {
-        console.error('Não foi possível programar a notificação de descanso:', error);
-        toast.error('Não foi possível programar a notificação de descanso');
-      }
-    };
-
-    syncRestNotification();
-    return undefined;
-  }, [isResting, restEndsAt, userProfile?.preferences?.notificationsEnabled]);
+  }, [
+    isResting,
+    restEndsAt,
+    userProfile?.preferences?.notificationsEnabled,
+    userProfile?.preferences?.notificationsSoundEnabled,
+  ]);
 
   const addExercise = () => {
     navigate('/exercicios', { state: { fromWorkout: true } });
@@ -309,6 +285,7 @@ const ActiveWorkout = () => {
     setIsResting(false);
     setRestEndsAt(null);
     if (timerRef.current) clearInterval(timerRef.current);
+    cancelRestNotification();
   };
 
   const resumeRestTimer = () => {
@@ -693,28 +670,17 @@ const ActiveWorkout = () => {
         </div>
       </main>
 
-      <Dialog
+      <RestDurationDialog
         open={editingRestIndex !== null}
         onOpenChange={open => !open && setEditingRestIndex(null)}
-      >
-        <DialogContent className="border-white/10 bg-[#171a21] text-white">
-          <DialogHeader>
-            <DialogTitle>Tempo de descanso</DialogTitle>
-            <DialogDescription>Defina o intervalo automático entre as séries deste exercício.</DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center gap-3">
-            <RestDurationPicker
-              value={Number.parseInt(restTimeInput, 10) || 0}
-              onChange={value => setRestTimeInput(String(value))}
-              ariaLabel="Tempo de descanso"
-            />
-            <span className="shrink-0 text-xs text-gray-500">rolar para escolher</span>
-          </div>
-          <Button onClick={saveRestTime} className="w-full rounded-xl bg-blue-500 hover:bg-blue-600">
-            Salvar descanso
-          </Button>
-        </DialogContent>
-      </Dialog>
+        value={Number.parseInt(restTimeInput, 10) || 0}
+        onChange={seconds => setRestTimeInput(String(seconds))}
+        description={editingRestIndex !== null
+          ? `Escolha o intervalo para ${exercises[editingRestIndex]?.name || 'este exercício'}.`
+          : 'Escolha o intervalo entre as séries deste exercício.'}
+        onSave={saveRestTime}
+        saveLabel="Salvar descanso"
+      />
 
       <ExerciseReorderDialog
         open={showReorderDialog}

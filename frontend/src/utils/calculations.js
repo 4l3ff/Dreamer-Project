@@ -32,6 +32,7 @@ export const formatDuration = (minutes) => {
 // Format date
 export const formatDate = (date) => {
   const d = new Date(date);
-  const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = value => String(value).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };

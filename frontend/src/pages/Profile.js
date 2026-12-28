@@ -5,6 +5,7 @@ import { Settings, Plus, Edit, TrendingUp, Clock, Dumbbell } from 'lucide-react'
 import BottomNav from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { formatDate } from '../utils/calculations';
 
 const PROGRESS_PERIODS = [
   { id: 'week', label: 'Semana', days: 7 },
@@ -58,7 +59,7 @@ const Profile = () => {
       .sort((a, b) => new Date(a.date) - new Date(b.date))
       .slice(-12)
       .map(w => ({
-        date: new Date(w.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+        date: formatDate(w.date),
         volume: w.volume,
       }));
   }, [periodWorkouts]);
@@ -179,7 +180,7 @@ const Profile = () => {
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="date" stroke="#666" style={{ fontSize: '12px' }} />
+                <XAxis dataKey="date" stroke="#666" angle={-35} textAnchor="end" height={60} style={{ fontSize: '10px' }} />
                 <YAxis stroke="#666" style={{ fontSize: '12px' }} />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #333', borderRadius: '8px' }}
@@ -221,11 +222,7 @@ const Profile = () => {
                   className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#171a21] to-[#121419] px-4 py-3 transition-all hover:border-white/15 cursor-pointer"
                 >
                   <span className="min-w-0 truncate text-sm text-gray-400">
-                    {new Date(measurement.date).toLocaleDateString('pt-BR', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
+                    {formatDate(measurement.date)}
                   </span>
                   <span className="shrink-0 text-sm font-semibold tabular-nums">
                     {measurement.weight === null || measurement.weight === undefined || measurement.weight === ''

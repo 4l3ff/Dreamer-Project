@@ -274,7 +274,7 @@ Esse erro acontece quando o GitHub possui alterações que você ainda não tem 
 ## 👨‍💻 Créditos
 
 **Desenvolvido por**: TechnoSerp  
-**Link**: [linktr.ee/technoserp](https://linktr.ee/technoserp)
+**Link**: [linktr.ee/technoserp](https://technoserplinktree.oneapp.dev/)
 
 ---
 

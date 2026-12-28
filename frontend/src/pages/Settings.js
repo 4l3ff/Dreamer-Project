@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Upload, Trash2, ExternalLink, Dumbbell, ChevronRight, CalendarDays, Timer, Bell } from 'lucide-react';
+import { ArrowLeft, Download, Upload, Trash2, ExternalLink, Dumbbell, ChevronRight, CalendarDays, Timer, Bell, Volume2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { exportAllData, importAllData, clearAllData, updateItem } from '../utils/db';
 import { DEFAULT_USER_PREFERENCES, useApp } from '../contexts/AppContext';
@@ -13,11 +13,12 @@ import { Switch } from '../components/ui/switch';
 import RestDurationPicker from '../components/RestDurationPicker';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { ensureRestNotificationChannel, REST_NOTIFICATION_ID } from '../utils/restNotifications';
 
 const Settings = () => {
   const [showAbout, setShowAbout] = useState(false);
   const navigate = useNavigate();
-  const { refreshData, userProfile, setUserProfile } = useApp();
+  const { refreshData, userProfile, setUserProfile, setActiveWorkout } = useApp();
   const [preferences, setPreferences] = useState(DEFAULT_USER_PREFERENCES);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ const Settings = () => {
       return;
     }
     try {
+      let exactAlarmGranted = true;
       if (enabled && isNative) {
         let { display } = await LocalNotifications.checkPermissions();
         if (display !== 'granted') {
@@ -60,6 +62,19 @@ const Settings = () => {
           toast.error('Permita notificações nas configurações do dispositivo para ativar esse recurso');
           return;
         }
+        if (Capacitor.getPlatform() === 'android') {
+          try {
+            let { exact_alarm: exactAlarm } = await LocalNotifications.checkExactNotificationSetting();
+            if (exactAlarm !== 'granted') {
+              ({ exact_alarm: exactAlarm } = await LocalNotifications.changeExactNotificationSetting());
+            }
+            exactAlarmGranted = exactAlarm === 'granted';
+          } catch (error) {
+            exactAlarmGranted = false;
+            console.error('Could not configure Android exact alarms:', error);
+          }
+          await ensureRestNotificationChannel(preferences.notificationsSoundEnabled !== false);
+        }
       } else if (enabled && Notification.permission !== 'granted') {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
@@ -68,9 +83,27 @@ const Settings = () => {
         }
       }
       await savePreferences({ notificationsEnabled: enabled });
+      if (enabled && Capacitor.getPlatform() === 'android' && !exactAlarmGranted) {
+        toast.warning('As notificações serão ativadas, mas sem “Alarmes e lembretes” o Android pode atrasar os avisos.');
+      }
     } catch (error) {
       console.error('Error requesting notification permission:', error);
       toast.error('Não foi possível ativar as notificações');
+    }
+  };
+
+  const setNotificationsSoundEnabled = async (enabled) => {
+    try {
+      if (
+        preferences.notificationsEnabled
+        && Capacitor.getPlatform() === 'android'
+      ) {
+        await ensureRestNotificationChannel(enabled);
+      }
+      await savePreferences({ notificationsSoundEnabled: enabled });
+    } catch (error) {
+      console.error('Error configuring notification sound:', error);
+      toast.error('Não foi possível alterar o som das notificações');
     }
   };
 
@@ -116,9 +149,20 @@ const Settings = () => {
   const handleClearData = async () => {
     if (window.confirm('Tem certeza que deseja limpar todos os dados? Esta ação não pode ser desfeita.')) {
       try {
+        let notificationError = null;
+        if (Capacitor.isNativePlatform()) {
+          try {
+            await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+          } catch (error) {
+            notificationError = error;
+            console.error('Não foi possível cancelar a notificação do treino:', error);
+          }
+        }
         await clearAllData();
+        setActiveWorkout(null);
         await refreshData();
         toast.success('Dados limpos com sucesso!');
+        if (notificationError) toast.error('Os dados foram limpos, mas não foi possível cancelar o aviso de descanso');
       } catch (error) {
         console.error('Error clearing data:', error);
         toast.error('Erro ao limpar dados');
@@ -225,6 +269,24 @@ const Settings = () => {
                 aria-label="Ativar notificações de descanso"
               />
             </div>
+            <div className="flex items-center gap-3 border-t border-white/[0.06] px-4 py-3 pl-[68px]">
+              <Volume2 size={17} className="shrink-0 text-gray-500" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-gray-300">Som da notificação</p>
+                <p className="mt-0.5 text-xs text-gray-500">Som do aviso, respeitando o volume e o modo silencioso</p>
+              </div>
+              <Switch
+                checked={preferences.notificationsSoundEnabled !== false}
+                onCheckedChange={setNotificationsSoundEnabled}
+                disabled={!preferences.notificationsEnabled}
+                aria-label="Ativar som das notificações de descanso"
+              />
+            </div>
+            {Capacitor.getPlatform() === 'android' && (
+              <p className="border-t border-white/[0.06] px-4 py-3 text-[11px] leading-relaxed text-gray-500">
+                Permita notificações para recebê-las na tela bloqueada. “Alarmes e lembretes” melhora a pontualidade do aviso.
+              </p>
+            )}
           </div>
         </section>
 

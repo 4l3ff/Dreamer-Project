@@ -15,6 +15,7 @@ const REP_COUNT_SLUGS = {
   'coice duplo': 'tricep-kickback',
   'tríceps testa barra': 'overhead-triceps-extension',
   'francês duplo': 'overhead-triceps-extension',
+  'coice na polia': 'glute-kickback',
   'bike': 'stationary-bike',
   'agachamento livre': 'squat',
   'afundo com halter': 'dumbbell-reverse-lunge',
@@ -29,6 +30,7 @@ const REP_COUNT_SLUGS = {
   'remada cavalinho': 't-bar-row',
   'pulldown': 'straight-arm-pulldown',
   'rosca simultânea': 'dumbbell-biceps-curl',
+  'rosca alternada com halteres': 'dumbbell-biceps-curl',
   'rosca direta barra w': 'ez-bar-curl',
   'rosca alternada martelo halter': 'hammer-curl',
   'rosca scott': 'preacher-curl',
@@ -36,6 +38,7 @@ const REP_COUNT_SLUGS = {
   'glúteo máximo': 'glute-kickback',
   'cadeira flexora': 'seated-leg-curl',
   'flexão em pé': 'standing-leg-curl',
+  'flexora em pé': 'standing-leg-curl',
   'panturrilha leg 45°': 'standing-calf-raise',
   'stiff': 'romanian-deadlift',
   'elevação de ombro diagonal': 'front-raise',
@@ -85,4 +88,16 @@ export const getRepCountUrl = (exercise) => {
     || (exercise?.sourceId && exercise.sourceId !== 'running' ? exercise.sourceId : null)
     || slugify(exercise?.name || '');
   return slug ? `https://www.repcountapp.com/exercises/${slug}` : 'https://www.repcountapp.com/exercises';
+};
+
+export const getExerciseReferenceUrl = (exercise) => {
+  if (typeof exercise?.customUrl === 'string' && exercise.customUrl.trim()) {
+    try {
+      const url = new URL(exercise.customUrl);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+    } catch (error) {
+      console.error('Invalid custom exercise URL:', error);
+    }
+  }
+  return getRepCountUrl(exercise);
 };

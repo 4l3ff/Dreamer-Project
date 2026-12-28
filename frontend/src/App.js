@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { Toaster } from './components/ui/sonner';
-import { Clock3, Dumbbell, Play } from 'lucide-react';
+import { Clock3, Dumbbell, Play, Trash2 } from 'lucide-react';
 import { calculateVolume } from './utils/calculations';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { toast } from 'sonner';
+import { REST_NOTIFICATION_ID } from './utils/restNotifications';
 import '@/App.css';
 
 // Pages
@@ -21,9 +24,10 @@ import Settings from './pages/Settings';
 import FolderManagement from './pages/FolderManagement';
 import WorkoutDetails from './pages/WorkoutDetails';
 import ExerciseDetails from './pages/ExerciseDetails';
+import RestTimerManager from './components/RestTimerManager';
 
 const ActiveWorkoutMiniPlayer = () => {
-  const { activeWorkout } = useApp();
+  const { activeWorkout, setActiveWorkout } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -48,41 +52,86 @@ const ActiveWorkoutMiniPlayer = () => {
     : activeWorkout.restTimer || 0;
   const restDuration = `${Math.floor(restSeconds / 60)}:${String(restSeconds % 60).padStart(2, '0')}`;
 
+  const cancelWorkout = async () => {
+    if (!window.confirm('Cancelar e apagar o treino em andamento? O progresso não poderá ser recuperado.')) return;
+
+    let notificationError = null;
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+      } catch (error) {
+        notificationError = error;
+        console.error('Não foi possível cancelar a notificação do treino:', error);
+      }
+    }
+    setActiveWorkout(null);
+    if (notificationError) {
+      toast.error('Treino cancelado, mas não foi possível cancelar a notificação de descanso');
+    } else {
+      toast.success('Treino cancelado');
+    }
+  };
+
   return (
-    <button
-      type="button"
-      onClick={() => navigate('/treino/ativo', { state: { resume: true } })}
-      aria-label={`Retomar treino ${activeWorkout.name}`}
-      className={`fixed left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-[26rem] -translate-x-1/2 items-center gap-3 rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#1b2638] to-[#171b25] px-3 py-2.5 text-left shadow-[0_12px_35px_rgba(0,0,0,0.55)] transition hover:border-blue-400/40 ${
+    <div
+      className={`fixed left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-[26rem] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#1b2638] to-[#171b25] px-2.5 py-2 shadow-[0_12px_35px_rgba(0,0,0,0.55)] transition hover:border-blue-400/40 ${
         isMainTab ? 'bottom-[76px]' : 'bottom-4'
       }`}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white shadow-lg shadow-blue-900/30">
-        <Dumbbell size={19} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-white">{activeWorkout.name || 'Treino em andamento'}</span>
-        <span className="mt-0.5 flex items-center gap-3 text-[11px] text-gray-400">
-          <span className="inline-flex items-center gap-1"><Clock3 size={12} />{duration}</span>
-          <span>{volume.toLocaleString('pt-BR')} kg</span>
-          {activeWorkout.isResting && restSeconds > 0 && (
-            <span className="inline-flex items-center gap-1 text-blue-300">
-              <Clock3 size={12} />{restDuration}
-            </span>
-          )}
+      <button
+        type="button"
+        onClick={() => navigate('/treino/ativo', { state: { resume: true } })}
+        aria-label={`Retomar treino ${activeWorkout.name}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-0.5 text-left"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white shadow-lg shadow-blue-900/30">
+          <Dumbbell size={19} />
         </span>
-      </span>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">
-        <Play size={15} fill="currentColor" />
-      </span>
-    </button>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-green-400 shadow-[0_0_10px_rgba(74,222,128,0.65)]" />
+            <span className="truncate text-sm font-semibold text-white">{activeWorkout.name || 'Treino em andamento'}</span>
+          </span>
+          <span className="mt-0.5 flex items-center gap-3 text-[11px] text-gray-400">
+            <span className="inline-flex items-center gap-1"><Clock3 size={12} />{duration}</span>
+            <span>{volume.toLocaleString('pt-BR')} kg</span>
+            {activeWorkout.isResting && restSeconds > 0 && (
+              <span className="inline-flex items-center gap-1 text-blue-300">
+                <Clock3 size={12} />{restDuration}
+              </span>
+            )}
+          </span>
+        </span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">
+          <Play size={15} fill="currentColor" />
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={cancelWorkout}
+        aria-label="Cancelar e apagar treino em andamento"
+        title="Cancelar treino"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-red-500/10 hover:text-red-300"
+      >
+        <Trash2 size={17} />
+      </button>
+    </div>
   );
 };
 
 const AppContent = () => {
-  const { dbReady, dbError } = useApp();
+  const { dbReady, dbError, activeWorkout, activeWorkoutRestored } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
+  const restorationHandled = useRef(false);
+
+  useEffect(() => {
+    if (!dbReady || restorationHandled.current) return;
+    restorationHandled.current = true;
+    if (activeWorkoutRestored && activeWorkout && location.pathname === '/') {
+      navigate('/treino/ativo', { replace: true, state: { resume: true } });
+    }
+  }, [dbReady, activeWorkout, activeWorkoutRestored, location.pathname, navigate]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return undefined;
@@ -98,7 +147,9 @@ const AppContent = () => {
       }
 
       if (mainTabs.includes(path)) {
-        CapacitorApp.exitApp();
+        CapacitorApp.minimizeApp().catch(error => {
+          console.error('Não foi possível minimizar o app:', error);
+        });
         return;
       }
 
@@ -168,6 +219,7 @@ const AppContent = () => {
         </main>
       )}
       <ActiveWorkoutMiniPlayer />
+      <RestTimerManager />
       <Toaster richColors position="top-center" />
     </div>
   );

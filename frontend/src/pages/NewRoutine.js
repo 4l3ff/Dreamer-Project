@@ -1,23 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Link2, Search, Dumbbell, Clock3, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Plus, Link2, Search, Dumbbell, Clock3, ChevronDown, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { addItem, updateItem, getItem } from '../utils/db';
+import { addItem, deleteItem, updateItem, getItem } from '../utils/db';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import ExerciseOptionsMenu from '../components/ExerciseOptionsMenu';
 import ExerciseReorderDialog from '../components/ExerciseReorderDialog';
+import RestDurationDialog from '../components/RestDurationDialog';
 import { getExercisePoster } from '../utils/exerciseMedia';
-
-const formatRoutineRest = (seconds) => {
-  if (!seconds) return 'Desativado';
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  if (!remainder) return `${minutes}min`;
-  return minutes ? `${minutes}min ${remainder}s` : `${remainder}s`;
-};
 
 const formatRoutineRestClock = (seconds) => {
   const normalizedSeconds = Math.max(0, Number(seconds) || 0);
@@ -329,6 +322,20 @@ const NewRoutine = () => {
     }
   };
 
+  const deleteRoutine = async () => {
+    if (!id || !window.confirm('Excluir permanentemente esta rotina? Os treinos já registrados não serão apagados.')) return;
+    try {
+      await deleteItem('routines', id);
+      await refreshData();
+      setRoutineDraft(null);
+      toast.success('Rotina excluída');
+      navigate('/treino', { replace: true });
+    } catch (error) {
+      console.error('Error deleting routine:', error);
+      toast.error('Não foi possível excluir a rotina');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#090a0e] text-white pb-10">
       {/* Header */}
@@ -354,13 +361,28 @@ const NewRoutine = () => {
                 {exercises.length} {exercises.length === 1 ? 'exercício' : 'exercícios'}
               </p>
             </div>
-            <Button
-              onClick={saveRoutine}
-              className="h-9 rounded-xl bg-blue-500 px-4 hover:bg-blue-400"
-              data-testid="save-routine-button"
-            >
-              Salvar
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {isEditing && (
+                <Button
+                  type="button"
+                  onClick={deleteRoutine}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Excluir rotina"
+                  title="Excluir rotina"
+                  className="h-9 w-9 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                >
+                  <Trash2 size={17} />
+                </Button>
+              )}
+              <Button
+                onClick={saveRoutine}
+                className="h-9 rounded-xl bg-blue-500 px-4 hover:bg-blue-400"
+                data-testid="save-routine-button"
+              >
+                Salvar
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -643,74 +665,17 @@ const NewRoutine = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <RestDurationDialog
         open={restPickerExerciseIndex !== null}
-        onOpenChange={open => {
-          if (!open) setRestPickerExerciseIndex(null);
-        }}
-      >
-        <DialogContent className="max-w-sm border-white/10 bg-[#151820] p-5 text-white">
-          <DialogHeader>
-            <DialogTitle>Descanso entre séries</DialogTitle>
-            <DialogDescription>
-              {selectedRestExercise
-                ? `Escolha o intervalo para ${selectedRestExercise.name}.`
-                : 'Escolha o intervalo entre as séries deste exercício.'}
-            </DialogDescription>
-          </DialogHeader>
-          {selectedRestExercise && (
-            <div className="space-y-5 pt-2">
-              <div className="rounded-2xl border border-blue-400/15 bg-gradient-to-br from-blue-500/10 to-violet-500/10 px-4 py-5 text-center">
-                <Clock3 size={19} className="mx-auto mb-2 text-blue-300" />
-                <p className="text-2xl font-bold tracking-tight text-white">{formatRoutineRest(selectedRestSeconds)}</p>
-                <p className="mt-1 text-xs text-gray-400">
-                  {selectedRestSeconds === 0 ? 'O descanso automático ficará desligado' : 'entre cada série concluída'}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <input
-                  type="range"
-                  min="0"
-                  max="300"
-                  step="5"
-                  value={selectedRestSeconds}
-                  onChange={event => updateExercise(restPickerExerciseIndex, 'restTime', Number(event.target.value))}
-                  aria-label="Tempo de descanso entre séries"
-                  className="h-2 w-full cursor-pointer accent-blue-400"
-                />
-                <div className="flex justify-between text-[11px] text-gray-500">
-                  <span>Desativado</span>
-                  <span>5 min</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {[0, 30, 60, 90, 120, 180].map(seconds => (
-                  <button
-                    key={seconds}
-                    type="button"
-                    onClick={() => updateExercise(restPickerExerciseIndex, 'restTime', seconds)}
-                    aria-pressed={selectedRestSeconds === seconds}
-                    className={`rounded-xl border px-2 py-2.5 text-xs font-medium transition ${
-                      selectedRestSeconds === seconds
-                        ? 'border-blue-400/40 bg-blue-500/15 text-blue-200'
-                        : 'border-white/[0.07] bg-[#0d0f13] text-gray-400 hover:border-white/15 hover:text-white'
-                    }`}
-                  >
-                    {formatRoutineRest(seconds)}
-                  </button>
-                ))}
-              </div>
-              <Button
-                type="button"
-                onClick={() => setRestPickerExerciseIndex(null)}
-                className="h-11 w-full rounded-xl bg-blue-500 font-semibold text-white hover:bg-blue-400"
-              >
-                Aplicar descanso
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+        onOpenChange={open => !open && setRestPickerExerciseIndex(null)}
+        value={selectedRestSeconds}
+        onChange={seconds => updateExercise(restPickerExerciseIndex, 'restTime', seconds)}
+        description={selectedRestExercise
+          ? `Escolha o intervalo para ${selectedRestExercise.name}.`
+          : 'Escolha o intervalo entre as séries deste exercício.'}
+        onSave={() => setRestPickerExerciseIndex(null)}
+        saveLabel="Aplicar descanso"
+      />
 
       <ExerciseReorderDialog
         open={showReorderDialog}
