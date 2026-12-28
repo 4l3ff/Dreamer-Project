@@ -6,7 +6,8 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { addItem, deleteItem, updateItem } from '../utils/db';
+import { addItem, deleteItem, updateItem, getItem } from '../utils/db';
+import { matchesExercise } from '../utils/searchText';
 import { toast } from 'sonner';
 import { createMediaPoster, getExercisePoster } from '../utils/exerciseMedia';
 import VideoThumbnail from '../components/VideoThumbnail';
@@ -36,6 +37,7 @@ const ExerciseLibrary = () => {
   const routineData = routeRoutineData || routineDraft;
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [pendingExercise, setPendingExercise] = useState(null);
   const [showNewExercise, setShowNewExercise] = useState(false);
   const [editingExercise, setEditingExercise] = useState(null);
   const [newExerciseName, setNewExerciseName] = useState('');
@@ -52,10 +54,7 @@ const ExerciseLibrary = () => {
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
   const posterRequestId = useRef(0);
 
-  const filteredExercises = exercises.filter(ex =>
-    [ex.name, ex.muscleGroup, ex.secondaryMuscleGroup, ex.equipment]
-      .some(value => value?.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredExercises = exercises.filter(ex => matchesExercise(ex, searchTerm));
 
   const handleMediaUpload = (event) => {
     const file = event.target.files[0];
@@ -96,12 +95,6 @@ const ExerciseLibrary = () => {
   };
 
   const goBack = () => {
-    if (fromRoutine && routineData) {
-      navigate(routineData.id ? `/rotina/${routineData.id}` : '/rotina/nova', {
-        state: { fromRoutine: true },
-      });
-      return;
-    }
     navigate(-1);
   };
 
@@ -223,7 +216,11 @@ const ExerciseLibrary = () => {
     }
   };
 
-  const selectExercise = (exercise) => {
+  const selectExercise = (exercise, scope = null) => {
+    if (fromWorkout && activeWorkout?.routineId && !replaceExerciseId && !scope) {
+      setPendingExercise(exercise);
+      return;
+    }
     const exerciseData = {
       ...exercise,
       exerciseId: exercise.id,
@@ -262,14 +259,33 @@ const ExerciseLibrary = () => {
         };
         setActiveWorkout(updatedWorkout);
       }
+      if (scope === 'routine' && activeWorkout?.routineId) {
+        const saveToRoutine = async () => {
+          try {
+            const savedRoutine = await getItem('routines', activeWorkout.routineId);
+            if (!savedRoutine) throw new Error('Rotina não encontrada');
+            await updateItem('routines', { ...savedRoutine,
+              exercises: [...(savedRoutine.exercises || []), { ...exerciseData, sets: exerciseData.sets.map(set => ({ ...set })) }],
+              updatedAt: new Date().toISOString(),
+            });
+            await refreshData();
+            toast.success('Exercício incluído na rotina');
+          } catch (error) {
+            console.error('Erro ao atualizar rotina:', error);
+            toast.error('Treino atualizado, mas não foi possível atualizar a rotina');
+          }
+        };
+        saveToRoutine();
+      }
+      setPendingExercise(null);
+      sessionStorage.setItem('dreamer.scrollToEnd', '/treino/ativo');
       navigate(-1);
     } else if (fromRoutine && routineData) {
       const updatedExercises = [...(routineData.exercises || []), exerciseData];
       const updatedRoutine = { ...routineData, exercises: updatedExercises };
       setRoutineDraft(updatedRoutine);
-      navigate(routineData.id ? `/rotina/${routineData.id}` : '/rotina/nova', {
-        state: { fromRoutine: true },
-      });
+      sessionStorage.setItem('dreamer.scrollToEnd', routineData.id ? `/rotina/${routineData.id}` : '/rotina/nova');
+      navigate(-1);
     } else {
       navigate(-1);
     }
@@ -346,7 +362,7 @@ const ExerciseLibrary = () => {
                   else navigate(`/exercicios/${encodeURIComponent(exercise.id)}`, { state: { exercise } });
                 }}
                 onKeyDown={event => {
-                  if (event.key === 'Enter') {
+                  if (event.key === 'Enter' && event.target === event.currentTarget) {
                     if (manageLibrary) openEditExercise(exercise);
                     else if (fromWorkout || fromRoutine) selectExercise(exercise);
                     else navigate(`/exercicios/${encodeURIComponent(exercise.id)}`, { state: { exercise } });
@@ -377,6 +393,14 @@ const ExerciseLibrary = () => {
                       </p>
                     )}
                   </div>
+                  {(fromWorkout || fromRoutine) && <button type="button"
+                    aria-label={`Detalhes de ${exercise.name}`}
+                    onClick={event => {
+                      event.stopPropagation();
+                      navigate(`/exercicios/${encodeURIComponent(exercise.id)}`, { state: { exercise } });
+                    }} className="rounded-lg p-2 text-gray-400 hover:text-blue-300">
+                    <ChevronRight size={17} />
+                  </button>}
                   {manageLibrary ? (
                     <Pencil size={16} className="shrink-0 text-gray-500" />
                   ) : !fromWorkout && !fromRoutine ? (
@@ -610,6 +634,25 @@ const ExerciseLibrary = () => {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(pendingExercise)} onOpenChange={open => !open && setPendingExercise(null)}>
+        <DialogContent className="max-w-sm border-white/10 bg-[#151820] text-white">
+          <DialogHeader>
+            <DialogTitle>Adicionar exercício</DialogTitle>
+            <DialogDescription>
+              Onde deseja adicionar {pendingExercise?.name}?
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={() => selectExercise(pendingExercise, 'workout')} className="bg-blue-500 hover:bg-blue-600">
+            Apenas neste treino
+          </Button>
+          {activeWorkout?.routineId && (
+            <Button variant="outline" onClick={() => selectExercise(pendingExercise, 'routine')}>
+              Neste treino e na rotina
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => setPendingExercise(null)}>Cancelar</Button>
         </DialogContent>
       </Dialog>
     </div>

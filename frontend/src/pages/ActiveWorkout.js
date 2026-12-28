@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Check, Play, Pause, Trash2, Save, Clock3, Dumbbell, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Plus, Check, Play, Pause, Trash2, Save, Clock3, Dumbbell, ChevronRight, X } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { addItem } from '../utils/db';
 import { calculateCalories, calculateVolume } from '../utils/calculations';
@@ -16,11 +16,13 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { getExercisePoster } from '../utils/exerciseMedia';
 import VideoThumbnail from '../components/VideoThumbnail';
 import { REST_NOTIFICATION_ID } from '../utils/restNotifications';
+import { buildRecordBenchmarks, findWorkoutRecords, exerciseRecordKey, RECORD_LABELS } from '../utils/workoutRecords';
+import RecordBadges from '../components/RecordBadges';
 
 const ActiveWorkout = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { userProfile, refreshData, activeWorkout, setActiveWorkout } = useApp();
+  const { userProfile, refreshData, activeWorkout, setActiveWorkout, workouts } = useApp();
   const { routine } = location.state || {};
   const shouldResume = location.state?.resume || (!routine && !activeWorkout?.routineId);
   const savedWorkout = activeWorkout && (
@@ -70,6 +72,20 @@ const ActiveWorkout = () => {
   const [showReorderDialog, setShowReorderDialog] = useState(false);
   const timerRef = useRef(null);
   const audioRef = useRef(null);
+  const benchmarks = useMemo(() => buildRecordBenchmarks(workouts), [workouts]);
+  const records = useMemo(() => findWorkoutRecords(exercises, benchmarks), [exercises, benchmarks]);
+  const recordKey = record => `${record.exerciseKey || 'workout'}:${record.type}:${record.load ?? ''}`;
+  const announcedRecords = useRef(new Set(records.map(recordKey)));
+
+  useEffect(() => {
+    const newRecords = records.filter(record => !announcedRecords.current.has(recordKey(record)));
+    if (!newRecords.length) return;
+    newRecords.forEach(record => announcedRecords.current.add(recordKey(record)));
+    toast.success('Recorde pessoal alcançado!', {
+      description: newRecords.map(record => `${RECORD_LABELS[record.type]} · ${record.exerciseName || 'Treino'}`).join(' • '),
+      duration: 4500,
+    });
+  }, [records]);
 
   useEffect(() => {
     setActiveWorkout({
@@ -298,6 +314,14 @@ const ActiveWorkout = () => {
     }
   };
 
+  const cancelRestTimer = () => {
+    setIsResting(false);
+    setRestEndsAt(null);
+    setRestTimer(0);
+    if (timerRef.current) clearInterval(timerRef.current);
+    cancelRestNotification();
+  };
+
   const cancelRestNotification = async () => {
     if (!Capacitor.isNativePlatform()) return;
     try {
@@ -343,6 +367,7 @@ const ActiveWorkout = () => {
       calories,
       exerciseCount: completedExercises.length,
       exercises: completedExercises,
+      records,
       completedAt: endTime.toISOString(),
     };
 
@@ -463,6 +488,7 @@ const ActiveWorkout = () => {
                   <p className="font-mono text-lg font-bold tabular-nums">{formatTime(restTimer)}</p>
                 </div>
               </div>
+              <div className="flex items-center gap-2">
               <Button
                 onClick={isResting ? pauseRestTimer : resumeRestTimer}
                 size="sm"
@@ -471,6 +497,11 @@ const ActiveWorkout = () => {
                 {isResting ? <Pause size={15} /> : <Play size={15} />}
                 {isResting ? 'Pausar' : 'Retomar'}
               </Button>
+              <Button type="button" variant="ghost" size="icon" onClick={cancelRestTimer}
+                aria-label="Cancelar descanso" title="Cancelar descanso" className="h-8 w-8 text-gray-400 hover:text-red-300">
+                <X size={17} />
+              </Button>
+              </div>
             </div>
           )}
         </div>
@@ -506,8 +537,8 @@ const ActiveWorkout = () => {
               return (
                 <section
                   key={exercise.id || exIndex}
-                  className="overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#111318] shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
                   style={superset ? { borderLeft: `3px solid ${supersetColor}` } : undefined}
+                  className="overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#171a21] to-[#111318] shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
                 >
                   <div className="flex items-center gap-3 px-3.5 py-3.5">
                     {image ? (
@@ -536,6 +567,7 @@ const ActiveWorkout = () => {
                           Superset
                         </span>
                       )}
+                      <RecordBadges records={records.filter(record => record.exerciseKey === exerciseRecordKey(exercise))} />
                       <Button
                         type="button"
                         variant="ghost"

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useLocation, useBlocker } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
-import { ArrowLeft, Plus, Link2, Search, Dumbbell, Clock3, ChevronDown, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Link2, Search, Dumbbell, Clock3, ChevronDown, Trash2, GripVertical } from 'lucide-react';
+import { useExerciseDrag } from '../utils/useExerciseDrag';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { addItem, deleteItem, updateItem, getItem } from '../utils/db';
@@ -12,6 +13,7 @@ import ExerciseReorderDialog from '../components/ExerciseReorderDialog';
 import RestDurationDialog from '../components/RestDurationDialog';
 import { getExercisePoster } from '../utils/exerciseMedia';
 import VideoThumbnail from '../components/VideoThumbnail';
+import { matchesExercise } from '../utils/searchText';
 
 const formatRoutineRestClock = (seconds) => {
   const normalizedSeconds = Math.max(0, Number(seconds) || 0);
@@ -45,6 +47,7 @@ const NewRoutine = () => {
   const [name, setName] = useState(initialRoutine.name || '');
   const [folderId, setFolderId] = useState(initialRoutine.folderId || 'none');
   const [exercises, setExercises] = useState(initialRoutine.exercises || []);
+  const { handle: dragHandle, draggedId } = useExerciseDrag(setExercises);
   const [createdAt, setCreatedAt] = useState(initialRoutine.createdAt || null);
   const [showExerciseDialog, setShowExerciseDialog] = useState(false);
   const [showSupersetDialog, setShowSupersetDialog] = useState(false);
@@ -53,13 +56,16 @@ const NewRoutine = () => {
   const [currentExerciseForSuperset, setCurrentExerciseForSuperset] = useState(null);
   const [replacingExerciseIndex, setReplacingExerciseIndex] = useState(null);
   const [exerciseSearch, setExerciseSearch] = useState('');
+  const [selectedExercises, setSelectedExercises] = useState([]);
   const [supersets, setSupersets] = useState(initialRoutine.supersets || []);
   const allowExit = useRef(false);
   const nameInput = useRef(null);
+  const addExerciseButton = useRef(null);
   const hasNewDraft = !id && Boolean(name.trim() || folderId !== 'none' || exercises.length || supersets.length);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (allowExit.current || !hasNewDraft || currentLocation.pathname === nextLocation.pathname) return false;
-    return !(nextLocation.pathname === '/exercicios' && nextLocation.state?.fromRoutine);
+    return !((nextLocation.pathname === '/exercicios' && nextLocation.state?.fromRoutine)
+      || nextLocation.pathname.startsWith('/exercicios/'));
   });
 
   useEffect(() => {
@@ -291,6 +297,25 @@ const NewRoutine = () => {
     setShowExerciseDialog(true);
   };
 
+  const openExerciseDetails = exercise => {
+    setRoutineDraft({ id: id || null, name, folderId, exercises, supersets, createdAt });
+    navigate(`/exercicios/${encodeURIComponent(exercise.exerciseId || exercise.id)}`, { state: { exercise } });
+  };
+
+  const addSelectedExercises = () => {
+    const additions = selectedExercises.map(exercise => ({
+      ...exercise, exerciseId: exercise.id,
+      id: `exercise_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+      sets: Array.from({ length: 3 }, () => ({ weight: '', reps: '', completed: false })),
+      restTime: defaultRestTime, note: '', supersetId: null,
+    }));
+    setExercises(current => [...current, ...additions]);
+    setSelectedExercises([]);
+    setExerciseSearch('');
+    setShowExerciseDialog(false);
+    requestAnimationFrame(() => addExerciseButton.current?.scrollIntoView({ block: 'end' }));
+  };
+
   const openExerciseLibrary = () => {
     setRoutineDraft({
       id: id || null,
@@ -453,6 +478,7 @@ const NewRoutine = () => {
             <div className="mb-4 rounded-3xl border border-dashed border-white/10 bg-[#13161c] px-5 py-8 text-center">
               <p className="text-sm text-gray-400 mb-4">Nenhum exercício adicionado</p>
               <Button
+                ref={addExerciseButton}
                 onClick={() => setShowExerciseDialog(true)}
                 className="bg-blue-500 hover:bg-blue-600"
                 data-testid="add-exercise-button"
@@ -473,10 +499,16 @@ const NewRoutine = () => {
                   return (
                     <div
                       key={exercise.id}
+                      data-exercise-row={String(exercise.id)}
                       className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#171a21] to-[#121419] p-3.5"
-                      style={supersetColor ? { borderLeft: `4px solid ${supersetColor}` } : {}}
+                      style={{ ...(supersetColor ? { borderLeft: `4px solid ${supersetColor}` } : {}),
+                        opacity: draggedId === String(exercise.id) ? 0.75 : 1 }}
                     >
                       <div className="flex items-start gap-3">
+                        <button type="button" {...dragHandle(exercise.id)} aria-label={`Arrastar ${exercise.name}`}
+                          className="touch-none cursor-grab self-center py-3 text-gray-500 active:cursor-grabbing">
+                          <GripVertical size={18} />
+                        </button>
                         {poster || (media && !mediaType.startsWith('video/')) ? (
                           <img src={poster || media} alt="" className="mt-0.5 h-12 w-12 shrink-0 rounded-xl bg-black object-cover" />
                         ) : media && mediaType.startsWith('video/') ? (
@@ -490,7 +522,10 @@ const NewRoutine = () => {
                         <div className="flex-1">
                           <div className="flex items-start justify-between mb-2">
                             <div className="min-w-0">
-                              <h3 className="truncate font-semibold">{exercise.name}</h3>
+                              <button type="button" onClick={() => openExerciseDetails(exercise)}
+                                className="truncate text-left font-semibold hover:text-blue-300">
+                                {exercise.name}
+                              </button>
                               {supersetColor && (
                                 <div
                                   className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold"
@@ -586,6 +621,7 @@ const NewRoutine = () => {
               </div>
 
               <Button
+                ref={addExerciseButton}
                 onClick={() => setShowExerciseDialog(true)}
                 variant="outline"
                 className="h-11 w-full rounded-xl border-white/10"
@@ -602,19 +638,24 @@ const NewRoutine = () => {
       {/* Exercise Library Dialog */}
       <Dialog open={showExerciseDialog} onOpenChange={open => {
         setShowExerciseDialog(open);
-        if (!open) setReplacingExerciseIndex(null);
+        if (!open) {
+          setReplacingExerciseIndex(null);
+          setSelectedExercises([]);
+          setExerciseSearch('');
+        }
       }}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto border-white/10 bg-[#151820] text-white">
-          <DialogHeader>
+        <DialogContent onOpenAutoFocus={event => event.preventDefault()}
+          className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl border-white/10 bg-[#151820] p-0 text-white">
+          <DialogHeader className="shrink-0 px-5 pr-12 pt-5 text-left">
             <DialogTitle>{replacingExerciseIndex === null ? 'Selecionar exercício' : 'Substituir exercício'}</DialogTitle>
             <DialogDescription>
               {replacingExerciseIndex === null
-                ? 'Escolha um exercício da sua biblioteca para incluir nesta rotina.'
+                ? 'Selecione um ou mais exercícios para incluir na rotina.'
                 : 'Escolha o exercício que vai substituir o atual. Séries e descanso serão mantidos.'}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 pt-4">
-            <div className="relative">
+          <div className="flex min-h-0 flex-col gap-2 px-4 pb-4 pt-4">
+            <div className="relative shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
               <Input
                 value={exerciseSearch}
@@ -624,6 +665,7 @@ const NewRoutine = () => {
                 aria-label="Buscar exercícios"
               />
             </div>
+            <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain">
             {exerciseLibrary.length === 0 ? (
               <div className="text-center py-6">
                 <p className="text-gray-400 mb-4">Sua biblioteca está vazia.</p>
@@ -634,13 +676,7 @@ const NewRoutine = () => {
             ) : (
               <>
                 {exerciseLibrary
-                  .filter(exercise => [
-                    exercise.name,
-                    exercise.muscleGroup,
-                    exercise.secondaryMuscleGroup,
-                    exercise.equipment,
-                    exercise.description,
-                  ].some(value => value?.toLocaleLowerCase().includes(exerciseSearch.trim().toLocaleLowerCase())))
+                  .filter(exercise => matchesExercise(exercise, exerciseSearch))
                   .map((exercise) => {
                     const media = exercise.media || exercise.image;
                     const poster = getExercisePoster(exercise);
@@ -648,7 +684,12 @@ const NewRoutine = () => {
                     return (
                       <div
                         key={exercise.id}
-                        onClick={() => addExerciseFromLibrary(exercise)}
+                        onClick={() => replacingExerciseIndex !== null ? addExerciseFromLibrary(exercise)
+                          : setSelectedExercises(current => current.some(item => item.id === exercise.id)
+                            ? current.filter(item => item.id !== exercise.id) : [...current, exercise])}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.click(); }}
                         className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/[0.07] bg-[#0d0f13] p-3 transition-colors hover:border-blue-500/30"
                       >
                         {poster || (media && !isVideo) ? (
@@ -666,22 +707,26 @@ const NewRoutine = () => {
                             {[exercise.muscleGroup, exercise.equipment].filter(Boolean).join(' · ') || 'Grupo muscular não informado'}
                           </p>
                         </div>
+                        {replacingExerciseIndex === null && <span className={`text-lg ${selectedExercises.some(item => item.id === exercise.id) ? 'text-blue-400' : 'text-gray-600'}`}>
+                          {selectedExercises.some(item => item.id === exercise.id) ? '✓' : '+'}
+                        </span>}
                       </div>
                     );
                   })}
-                {exerciseLibrary.filter(exercise => [
-                  exercise.name,
-                  exercise.muscleGroup,
-                  exercise.secondaryMuscleGroup,
-                  exercise.equipment,
-                  exercise.description,
-                ].some(value => value?.toLocaleLowerCase().includes(exerciseSearch.trim().toLocaleLowerCase()))).length === 0 && (
+                {exerciseLibrary.filter(exercise => matchesExercise(exercise, exerciseSearch)).length === 0 && (
                   <p className="py-5 text-center text-sm text-gray-500">Nenhum exercício encontrado.</p>
                   )}
                 <Button onClick={openExerciseLibrary} variant="outline" className="w-full">
                   Cadastrar novo exercício
                 </Button>
               </>
+            )}
+            </div>
+            {replacingExerciseIndex === null && exerciseLibrary.length > 0 && (
+              <Button disabled={!selectedExercises.length} onClick={addSelectedExercises}
+                className="w-full shrink-0 bg-blue-500 hover:bg-blue-600">
+                Adicionar selecionados ({selectedExercises.length})
+              </Button>
             )}
           </div>
         </DialogContent>

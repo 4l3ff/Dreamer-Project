@@ -1,4 +1,40 @@
 {
+  "builtin_incline_barbell_press": {
+    "media": "/exercises/exercisesdb/barbell-incline-bench-press.webp",
+    "image": "/exercises/exercisesdb/barbell-incline-bench-press.webp",
+    "mediaType": "image/webp",
+    "poster": "/exercises/exercisesdb/barbell-incline-bench-press-poster.jpg"
+  },
+  "builtin_bent_over_triceps_extension": {
+    "media": "/exercises/exercisesdb/dumbbell-standing-bent-over-two-arm-triceps-extension.webp",
+    "image": "/exercises/exercisesdb/dumbbell-standing-bent-over-two-arm-triceps-extension.webp",
+    "mediaType": "image/webp",
+    "poster": "/exercises/exercisesdb/dumbbell-standing-bent-over-two-arm-triceps-extension-poster.jpg"
+  },
+  "builtin_hip_abduction_machine": {
+    "media": "/exercises/exercisesdb/hip-abduction.mp4",
+    "image": "/exercises/exercisesdb/hip-abduction.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/hip-abduction-poster.jpg"
+  },
+  "builtin_cable_curl": {
+    "media": "/exercises/exercisesdb/cable-curl.webp",
+    "image": "/exercises/exercisesdb/cable-curl.webp",
+    "mediaType": "image/webp",
+    "poster": "/exercises/exercisesdb/cable-curl-poster.jpg"
+  },
+  "builtin_chest_supported_tbar_row": {
+    "media": "/exercises/exercisesdb/chest-supported-t-bar-row.mp4",
+    "image": "/exercises/exercisesdb/chest-supported-t-bar-row.mp4",
+    "mediaType": "video/mp4",
+    "poster": "/exercises/exercisesdb/chest-supported-t-bar-row-poster.jpg"
+  },
+  "builtin_seated_row_pronated": {
+    "media": "/exercises/exercisesdb/remada-pronada-maquina.gif",
+    "image": "/exercises/exercisesdb/remada-pronada-maquina.gif",
+    "mediaType": "image/gif",
+    "poster": "/exercises/exercisesdb/remada-pronada-maquina-poster.jpg"
+  },
   "builtin_crossover_polia": {
     "media": "/exercises/exercisesdb/cable-crossover.mp4",
     "image": "/exercises/exercisesdb/cable-crossover.mp4",

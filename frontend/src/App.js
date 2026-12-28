@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createBrowserRouter, RouterProvider, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createBrowserRouter, RouterProvider, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AppProvider, useApp } from './contexts/AppContext';
@@ -20,6 +20,8 @@ import NewRoutine from './pages/NewRoutine';
 import ExerciseLibrary from './pages/ExerciseLibrary';
 import NewMeasurement from './pages/NewMeasurement';
 import EditProfile from './pages/EditProfile';
+import MetabolicProfile from './pages/MetabolicProfile';
+import PersonalRecords from './pages/PersonalRecords';
 import Settings from './pages/Settings';
 import FolderManagement from './pages/FolderManagement';
 import WorkoutDetails from './pages/WorkoutDetails';
@@ -75,7 +77,7 @@ const ActiveWorkoutMiniPlayer = () => {
 
   return (
     <div
-      className={`fixed left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-[26rem] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#1b2638] to-[#171b25] px-2.5 py-2 shadow-[0_12px_35px_rgba(0,0,0,0.55)] transition hover:border-blue-400/40 ${
+      className={`workout-mini-player fixed left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-[26rem] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-blue-400/20 bg-gradient-to-r from-[#1b2638] to-[#171b25] px-2.5 py-2 shadow-[0_12px_35px_rgba(0,0,0,0.55)] transition hover:border-blue-400/40 ${
         isMainTab ? 'bottom-[76px]' : 'bottom-4'
       }`}
     >
@@ -124,7 +126,21 @@ const AppContent = () => {
   const { dbReady, dbError, activeWorkout, activeWorkoutRestored } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
+  const scrollPositions = useRef(new Map());
   const restorationHandled = useRef(false);
+
+  useLayoutEffect(() => {
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    const scrollToEnd = sessionStorage.getItem('dreamer.scrollToEnd') === location.pathname;
+    if (scrollToEnd) sessionStorage.removeItem('dreamer.scrollToEnd');
+    const top = scrollToEnd ? document.documentElement.scrollHeight
+      : navigationType === 'POP' ? (scrollPositions.current.get(location.key) || 0) : 0;
+    window.scrollTo(0, top);
+    const remember = () => scrollPositions.current.set(location.key, window.scrollY);
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [location.key, navigationType]);
 
   useEffect(() => {
     if (!dbReady || restorationHandled.current) return;
@@ -139,10 +155,14 @@ const AppContent = () => {
 
     let isMounted = true;
     let backButtonListener;
-    CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+    CapacitorApp.addListener('backButton', () => {
       const path = location.pathname;
       const mainTabs = ['/', '/treino', '/perfil'];
-      if (canGoBack && !mainTabs.includes(path)) {
+      if (document.querySelector('[role="dialog"][data-state="open"]')) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return;
+      }
+      if (window.history.state?.idx > 0 && !mainTabs.includes(path)) {
         navigate(-1);
         return;
       }
@@ -183,6 +203,7 @@ const AppContent = () => {
 
   return (
     <div className="App">
+      <div style={{ paddingBottom: activeWorkout && location.pathname !== '/treino/ativo' ? '96px' : 0 }}>
       {dbReady ? (
         <Routes>
           <Route path="/" element={<Home />} />
@@ -195,6 +216,8 @@ const AppContent = () => {
           <Route path="/exercicios/:id" element={<ExerciseDetails />} />
           <Route path="/perfil" element={<Profile />} />
           <Route path="/perfil/editar" element={<EditProfile />} />
+          <Route path="/perfil/metabolismo" element={<MetabolicProfile />} />
+          <Route path="/perfil/recordes" element={<PersonalRecords />} />
           <Route path="/medicoes/nova" element={<NewMeasurement />} />
           <Route path="/medicoes/:id" element={<NewMeasurement />} />
           <Route path="/configuracoes" element={<Settings />} />
@@ -219,6 +242,7 @@ const AppContent = () => {
           )}
         </main>
       )}
+      </div>
       <ActiveWorkoutMiniPlayer />
       {dbReady && <RestTimerManager />}
       <Toaster richColors position="top-center" />

@@ -12,7 +12,7 @@ const ExerciseDetails = () => {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { exercises } = useApp();
+  const { exercises, activeWorkout } = useApp();
   const [exercise, setExercise] = useState(location.state?.exercise || null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ const ExerciseDetails = () => {
   const referenceUrl = getExerciseReferenceUrl(exercise);
 
   return (
-    <div className="min-h-screen bg-[#090a0e] pb-8 text-white">
+    <div className={`min-h-screen bg-[#090a0e] text-white ${activeWorkout ? 'pb-28' : 'pb-8'}`}>
       <header className="sticky top-0 z-10 border-b border-white/5 bg-[#090a0e]/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
           <Button onClick={() => navigate(-1)} variant="ghost" size="icon" aria-label="Voltar" className="rounded-xl text-gray-300">

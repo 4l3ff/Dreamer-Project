@@ -3,6 +3,7 @@ import repDbExercises from '../repDbExercises';
 import exerciseMediaManifest from '../exerciseMediaManifest.json';
 import { applyCatalogMedia } from './catalogMedia';
 import { fillCatalogMuscles, createMuscleLookup, fillSnapshotMuscles } from './catalogMuscles';
+import { catalogAdditions } from './catalogAdditions';
 
 const DB_NAME = 'DreamerDB';
 const DB_VERSION = 2;
@@ -418,6 +419,7 @@ const DEFAULT_EXERCISES = [
     description: 'Flexão dos cotovelos com pegada neutra.',
     instructions: 'Flexione os cotovelos mantendo as palmas voltadas uma para a outra. Suba os halteres sem balançar o tronco e desça devagar.',
   },
+  ...catalogAdditions,
 ];
 
 // Remove only the demonstration files shipped by the previous release.

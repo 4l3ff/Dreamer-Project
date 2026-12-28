@@ -5,9 +5,12 @@ import { calculateCalories, formatDuration, formatDate } from '../utils/calculat
 import { Flame, Clock, Dumbbell, TrendingUp } from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import { Button } from '../components/ui/button';
+import RecordBadges from '../components/RecordBadges';
+import { buildWorkoutRecordIndex } from '../utils/workoutRecords';
 
 const Home = () => {
   const { workouts, userProfile } = useApp();
+  const recordIndex = useMemo(() => buildWorkoutRecordIndex(workouts), [workouts]);
   const navigate = useNavigate();
   const [selectedPeriod, setSelectedPeriod] = useState('7dias');
 
@@ -170,6 +173,7 @@ const Home = () => {
                   <div className="inline-flex items-center rounded-lg bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-300">
                     {workout.volume} kg volume
                   </div>
+                  <div className="mt-1"><RecordBadges records={recordIndex.get(workout.id)} /></div>
 
                   {workout.exercises && workout.exercises.length > 0 && (
                     <div className="mt-3 text-sm text-gray-500">

@@ -26,6 +26,19 @@
   }
 }
 
+.recharts-wrapper:focus {
+  outline: none;
+}
+
+body:has([role="dialog"][data-state="open"]) .workout-mini-player {
+  display: none;
+}
+
+.recharts-wrapper [role="button"]:focus-visible circle:last-of-type {
+  stroke: #bfdbfe;
+  stroke-width: 3px;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

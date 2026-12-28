@@ -6,11 +6,13 @@ import { Button } from '../components/ui/button';
 import { formatDuration, formatDate } from '../utils/calculations';
 import { deleteItem, getItem } from '../utils/db';
 import { toast } from 'sonner';
+import RecordBadges from '../components/RecordBadges';
+import { getSavedWorkoutRecords, exerciseRecordKey } from '../utils/workoutRecords';
 
 const WorkoutDetails = () => {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { refreshData } = useApp();
+  const { refreshData, workouts } = useApp();
   const [workout, setWorkout] = useState(null);
   const [loading, setLoading] = useState(true);
   const [printMode, setPrintMode] = useState(false);
@@ -59,6 +61,7 @@ const WorkoutDetails = () => {
     );
   }
 
+  const records = getSavedWorkoutRecords(workout, workouts);
   return (
     <div className="min-h-screen bg-[#090a0e] pb-8 text-white">
       {!printMode && (
@@ -106,6 +109,7 @@ const WorkoutDetails = () => {
             <p className="mb-1 text-xs font-medium uppercase tracking-[0.18em] text-blue-300">Registro de treino</p>
             <h2 className="break-words text-3xl font-bold leading-tight tracking-tight" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>{workout.name}</h2>
             <p className="mt-1 text-sm text-blue-100/65">{formatDate(workout.date)}</p>
+            {records.length > 0 && <div className="mt-3"><RecordBadges records={records} /></div>}
             <div className="mt-5 grid grid-cols-2 gap-2">
               {[
                 { icon: TrendingUp, label: 'Volume', value: `${Number(workout.volume || 0).toLocaleString('pt-BR')} kg` },
@@ -129,6 +133,7 @@ const WorkoutDetails = () => {
                   {workout.exercises.map((exercise, index) => (
                     <div key={index} className="flex items-center justify-between gap-3 text-sm">
                       <span className="min-w-0 text-blue-50">{exercise.name}</span>
+                      <RecordBadges compact records={records.filter(record => record.exerciseKey === exerciseRecordKey(exercise))} />
                       <span className="shrink-0 text-xs text-blue-200/70">{(exercise.sets || []).length} séries</span>
                     </div>
                   ))}
@@ -161,6 +166,7 @@ const WorkoutDetails = () => {
                 className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#171a21] to-[#121419] p-4"
               >
                 <h4 className="font-semibold mb-3">{exercise.name}</h4>
+                <RecordBadges records={records.filter(record => record.exerciseKey === exerciseRecordKey(exercise))} />
                 
                 {exercise.sets && exercise.sets.length > 0 && (
                   <div className="space-y-2">

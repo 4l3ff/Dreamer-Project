@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import media from '../exerciseMediaManifest.json';
 import { applyCatalogMedia } from './catalogMedia';
+import { catalogAdditions } from './catalogAdditions';
 
 test('associa as mídias solicitadas aos exercícios', () => {
   expect(media.builtin_leg_press_calf.media).toBe('/exercises/exercisesdb/calf-press.mp4');
@@ -46,4 +47,10 @@ test('todos os arquivos associados existem em public', () => {
       expect(fs.existsSync(poster)).toBe(true);
     }
   });
+});
+
+test('inclui as novas demonstrações e a remada pronada', () => {
+  expect(catalogAdditions).toHaveLength(5);
+  catalogAdditions.forEach(exercise => expect(media[exercise.id]?.media).toBeTruthy());
+  expect(media.builtin_seated_row_pronated.media).toBe('/exercises/exercisesdb/remada-pronada-maquina.gif');
 });

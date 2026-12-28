@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { useNavigate } from 'react-router-dom';
-import { Settings, Plus, Edit, TrendingUp, Clock, Dumbbell } from 'lucide-react';
+import { Settings, Plus, Edit, TrendingUp, Clock, Dumbbell, Activity, Trophy, ChevronRight } from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import { Button } from '../components/ui/button';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts';
 import { formatDate } from '../utils/calculations';
 
 const PROGRESS_PERIODS = [
@@ -27,6 +27,10 @@ const PROGRESS_METRICS = [
 const ProgressPoint = ({ cx, cy, index, payload, selectedIndex, onSelect, metric }) => {
   if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
   const selected = index === selectedIndex;
+  const value = Number(payload?.[metric.id] || 0).toLocaleString('pt-BR');
+  const label = `${value} ${metric.unit}`;
+  const labelX = cx > 100 ? cx - 7 : cx + 7;
+  const labelY = Math.max(12, cy - 9);
   const select = event => {
     event.stopPropagation();
     onSelect(index);
@@ -44,6 +48,12 @@ const ProgressPoint = ({ cx, cy, index, payload, selectedIndex, onSelect, metric
       <circle cx={cx} cy={cy} r={13} fill="transparent" />
       {selected && <circle cx={cx} cy={cy} r={8} fill="#3b82f6" opacity={0.28} />}
       <circle cx={cx} cy={cy} r={selected ? 4.5 : 3.5} fill="#60a5fa" stroke="#17243b" strokeWidth={1.5} />
+      {selected && <g pointerEvents="none">
+        <text x={labelX} y={labelY} textAnchor={cx > 100 ? 'end' : 'start'}
+          fill="#bfdbfe" stroke="#101319" strokeWidth={3} paintOrder="stroke" fontSize={11} fontWeight={600}>
+          {label}
+        </text>
+      </g>}
     </g>
   );
 };
@@ -200,6 +210,19 @@ const Profile = () => {
           </div>
         </div>
 
+        <div className="mb-6 space-y-2">
+          {[
+            { path: '/perfil/recordes', icon: Trophy, title: 'Recordes pessoais', description: 'Cargas, volumes e 1RM estimado' },
+            { path: '/perfil/metabolismo', icon: Activity, title: 'Dados metabólicos e nutricionais', description: 'Energia, nutrientes e medidas corporais' },
+          ].map(({ path, icon: Icon, title, description }) => <button key={path} onClick={() => navigate(path)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-[#151820] p-3 text-left">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Icon size={19} /></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm">{title}</strong>
+              <span className="text-xs text-gray-400">{description}</span></span>
+            <ChevronRight size={17} className="text-gray-500" />
+          </button>)}
+        </div>
+
         {/* Progress Chart */}
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="text-lg font-bold">Progresso</h3>
@@ -239,24 +262,12 @@ const Profile = () => {
                 <XAxis dataKey="date" stroke="#666" angle={-35} textAnchor="end" height={60}
                   interval={Math.max(0, Math.ceil(chartData.length / 6) - 1)} style={{ fontSize: '10px' }} />
                 <YAxis stroke="#666" style={{ fontSize: '12px' }} />
-                <Tooltip
-                  wrapperStyle={{ pointerEvents: 'none' }}
-                  contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #333', borderRadius: '8px' }}
-                  labelStyle={{ color: '#fff' }}
-                  formatter={value => [`${Number(value).toLocaleString('pt-BR')} ${metric.unit}`, metric.label]}
-                />
                 <Line type="monotone" dataKey={metric.id} name={metric.label} stroke="#3b82f6" strokeWidth={2}
                   activeDot={false}
                   dot={<ProgressPoint metric={metric} selectedIndex={selectedPoint} onSelect={setSelectedPoint} />}
                 />
               </LineChart>
             </ResponsiveContainer>
-            <p aria-live="polite" className="mt-2 rounded-xl bg-white/[0.04] px-3 py-2 text-xs text-gray-400">
-              {selectedPoint !== null && chartData[selectedPoint]
-                ? <><span className="text-gray-400">{chartData[selectedPoint].date} · </span>
-                    <strong className="text-blue-300">{Number(chartData[selectedPoint][metric.id]).toLocaleString('pt-BR')} {metric.unit}</strong></>
-                : 'Toque em um ponto para ver o valor.'}
-            </p>
             </>
           ) : (
             <p className="py-6 text-center text-sm text-gray-500">Nenhum treino neste período.</p>

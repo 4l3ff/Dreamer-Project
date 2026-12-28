@@ -345,7 +345,7 @@ const Settings = () => {
                 aria-label="Ativar notificações de descanso"
               />
             </div>
-            <div className="flex items-center gap-3 border-t border-white/[0.06] px-4 py-3 pl-[68px]">
+            {preferences.notificationsEnabled && <div className="flex items-center gap-3 border-t border-white/[0.06] px-4 py-3 pl-[68px]">
               <Volume2 size={17} className="shrink-0 text-gray-500" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-300">Som da notificação</p>
@@ -357,18 +357,20 @@ const Settings = () => {
                 disabled={!preferences.notificationsEnabled}
                 aria-label="Ativar som das notificações de descanso"
               />
-            </div>
-            {Capacitor.getPlatform() === 'android' && (
+            </div>}
+            {preferences.notificationsEnabled && Capacitor.getPlatform() === 'android' && (
               <div className="space-y-2 border-t border-white/[0.06] px-4 py-3 pl-[68px]">
                 <p className="truncate text-xs text-gray-400">
                   Som atual · {preferences.restSoundName || 'Canal padrão do Dreamer'}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={chooseRestSound}>
+                  <Button type="button" variant="outline" size="sm" onClick={chooseRestSound}
+                    disabled={preferences.notificationsSoundEnabled === false}>
                     Escolher som
                   </Button>
                   {preferences.restSoundUri && (
-                    <Button type="button" variant="ghost" size="sm" onClick={resetRestSound}>
+                    <Button type="button" variant="ghost" size="sm" onClick={resetRestSound}
+                      disabled={preferences.notificationsSoundEnabled === false}>
                       Usar padrão
                     </Button>
                   )}
