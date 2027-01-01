@@ -1,4 +1,4 @@
-import { calculateMetabolicProfile, latestMeasurement } from './metabolicProfile';
+import { calculateMetabolicProfile, latestMeasurement, macroDistribution, nutritionSettingsFor } from './metabolicProfile';
 
 const today = new Date(2026, 11, 28);
 const profile = { sex: 'male', birthDate: '2000-06-15', height: 180,
@@ -22,4 +22,18 @@ test('não estima energia sem dados suficientes ou para menores', () => {
   expect(calculateMetabolicProfile({ ...profile, sex: '' }, measurements, today).resting).toBeNull();
   expect(calculateMetabolicProfile(profile, [], today).resting).toBeNull();
   expect(latestMeasurement([{ date: '2026-01-01', weight: null }], 'weight')).toBeNull();
+});
+
+test('ajustes leves e moderados usam o gasto total nos dois objetivos', () => {
+  const estimate = (goal, intensity) => calculateMetabolicProfile({ ...profile,
+    nutritionSettings: { ...profile.nutritionSettings, goal, intensity } }, measurements, today);
+  expect(estimate('deficit', 'light').goal).toBeCloseTo(2712.5 * 0.9);
+  expect(estimate('surplus', 'moderate').goal).toBeCloseTo(2712.5 * 1.15);
+  expect(estimate('deficit', 'moderate').adjustment).toBeCloseTo(-2712.5 * 0.15);
+});
+
+test('preserva ajustes antigos e informa quanto falta na distribuição', () => {
+  expect(nutritionSettingsFor(profile.nutritionSettings).intensity).toBe('custom');
+  expect(macroDistribution({ protein: 20, carbs: 45, fat: 30 })).toEqual({ total: 95, remaining: 5 });
+  expect(macroDistribution({ protein: 30, carbs: 50, fat: 30 })).toEqual({ total: 110, remaining: -10 });
 });

@@ -62,7 +62,10 @@ const Home = () => {
       <div className="max-w-md mx-auto px-4 pt-7">
         {/* Header */}
         <div className="mb-8">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400">Dreamer · Seu painel</p>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400">Dreamer · Seu painel</p>
+            <span aria-hidden="true" className="whitespace-pre rounded-full border border-blue-400/15 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-200">{'ᕙ(  •̀ ᗜ •́  )ᕗ'}</span>
+          </div>
           <h1 className="text-3xl font-bold tracking-tight mb-1" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             Olá, {userProfile?.name || 'Usuário'}!
           </h1>

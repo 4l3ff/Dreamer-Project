@@ -7,7 +7,32 @@ export const ACTIVITY_LEVELS = [
 ];
 
 export const DEFAULT_NUTRITION_SETTINGS = {
-  activity: '', goal: 'maintain', adjustment: '', protein: 20, carbs: 50, fat: 30,
+  activity: '', goal: 'maintain', adjustment: '', intensity: 'light', protein: 20, carbs: 50, fat: 30,
+};
+
+export const nutritionSettingsFor = settings => ({
+  ...DEFAULT_NUTRITION_SETTINGS,
+  ...settings,
+  ...(settings && !settings.intensity && Number(settings.adjustment) > 0 ? { intensity: 'custom' } : {}),
+});
+
+export const ADJUSTMENT_LEVELS = [
+  { id: 'light', label: 'Leve', percent: 10 },
+  { id: 'moderate', label: 'Moderado', percent: 15 },
+  { id: 'custom', label: 'Personalizado' },
+];
+
+export const calculateAdjustment = (settings, tdee) => {
+  if (settings.goal === 'maintain') return 0;
+  const level = ADJUSTMENT_LEVELS.find(item => item.id === settings.intensity);
+  const magnitude = level?.percent ? (tdee ? tdee * level.percent / 100 : 0) : Number(settings.adjustment);
+  return Number.isFinite(magnitude) && magnitude > 0 ? magnitude * (settings.goal === 'deficit' ? -1 : 1) : null;
+};
+
+export const macroDistribution = settings => {
+  const values = ['protein', 'carbs', 'fat'].map(key => Number(settings[key]) || 0);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return { total, remaining: 100 - total };
 };
 
 export const ageFromBirthDate = (birthDate, today = new Date()) => {
@@ -25,7 +50,7 @@ export const latestMeasurement = (measurements, field) => [...(measurements || [
   .sort((a, b) => new Date(b.date) - new Date(a.date))[0] || null;
 
 export const calculateMetabolicProfile = (profile, measurements, today = new Date()) => {
-  const settings = { ...DEFAULT_NUTRITION_SETTINGS, ...profile?.nutritionSettings };
+  const settings = nutritionSettingsFor(profile?.nutritionSettings);
   const age = ageFromBirthDate(profile?.birthDate, today);
   const weight = Number(latestMeasurement(measurements, 'weight')?.weight);
   const height = Number(profile?.height);
@@ -36,9 +61,8 @@ export const calculateMetabolicProfile = (profile, measurements, today = new Dat
   const resting = adult && validSex && weight > 0 && height > 0
     ? 10 * weight + 6.25 * height - 5 * age + (profile.sex === 'male' ? 5 : -161) : null;
   const tdee = resting > 0 && activity ? resting * activity.factor : null;
-  const adjustment = Number(settings.adjustment) || 0;
-  const signedAdjustment = settings.goal === 'deficit' ? -adjustment : settings.goal === 'surplus' ? adjustment : 0;
-  const goal = tdee && (settings.goal === 'maintain' || adjustment > 0) ? tdee + signedAdjustment : null;
+  const signedAdjustment = calculateAdjustment(settings, tdee);
+  const goal = tdee && signedAdjustment !== null ? tdee + signedAdjustment : null;
   const validMacros = [settings.protein, settings.carbs, settings.fat].every(value => Number.isFinite(Number(value)) && Number(value) > 0)
     && Math.abs(Number(settings.protein) + Number(settings.carbs) + Number(settings.fat) - 100) < 0.001;
   return {

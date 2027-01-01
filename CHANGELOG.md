@@ -2,6 +2,18 @@
 
 Histórico de mudanças do Dreamer, desenvolvido por TechnoSerp. As versões anteriores a 0.9.0 são marcos retrospectivos estimados a partir dos commits e relatos de desenvolvimento. As datas dos marcos de dezembro de 2026 seguem os relatos fornecidos.
 
+## [0.14.0] — 28/12/2026
+
+### Adicionado
+- Explicações expansíveis sobre dados físicos, energia e nutrientes no painel metabólico.
+- Ajustes leves, moderados e personalizados para déficit e superávit.
+- Soma dos percentuais de macronutrientes com indicação do que falta ou excede 100%.
+- Rostinho Dreamer na aba Início.
+
+### Alterado
+- Resumo para consulta organizado por seções, com formatação e emojis para copiar.
+- Referências e limites das estimativas metabólicas apresentados no painel.
+
 ## [0.13.0] — 28/12/2026
 
 ### Adicionado
